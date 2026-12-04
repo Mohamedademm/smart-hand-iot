@@ -1,0 +1,62 @@
+// Construction et validation des messages MQTT (CONTRAT-MQTT.md §3 à §5). Codes de rejet identiques à l'ESP32.
+import { GESTURES } from './config.js';
+
+export const MAX_PAYLOAD_BYTES = 256;
+const MAX_SEQ = 2147483647;
+
+export function buildGestureMessage({ count, seq, session, now = Date.now() }) {
+  const g = GESTURES[count];
+  if (!Number.isInteger(count) || !g) throw new RangeError('count doit être un entier de 0 à 5');
+  const msg = { fingers: count, gesture: g.id, detected: true };
+  if (Number.isInteger(seq) && seq >= 0) msg.seq = seq;
+  msg.ts = now;
+  if (typeof session === 'string' && session) msg.session = session.slice(0, 16);
+  return JSON.stringify(msg);
+}
+
+const byteLength = (s) => new TextEncoder().encode(s).length;
+
+function toObject(input) {
+  if (typeof input === 'string') {
+    if (byteLength(input) > MAX_PAYLOAD_BYTES) return { reason: 'too_big' };
+    try { return { value: JSON.parse(input) }; } catch { return { reason: 'bad_json' }; }
+  }
+  return { value: input };
+}
+
+export function validateGestureMessage(input) {
+  const parsed = toObject(input);
+  if (parsed.reason) return { ok: false, reason: parsed.reason };
+  const v = parsed.value;
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return { ok: false, reason: 'not_object' };
+  if (!Number.isInteger(v.fingers) || v.fingers < 0 || v.fingers > 5) return { ok: false, reason: 'bad_fingers' };
+  if (typeof v.gesture !== 'string' || !GESTURES.some((g) => g.id === v.gesture)) return { ok: false, reason: 'bad_gesture' };
+  if (GESTURES[v.fingers].id !== v.gesture) return { ok: false, reason: 'mismatch' };
+  if (v.detected !== true) return { ok: false, reason: 'bad_detected' };
+  if ('seq' in v && !(Number.isInteger(v.seq) && v.seq >= 0 && v.seq <= MAX_SEQ)) return { ok: false, reason: 'bad_seq' };
+  return { ok: true, value: v };
+}
+
+const isLed = (x) => x === 0 || x === 1;
+
+export function parseStatusMessage(input) {
+  const parsed = toObject(input);
+  if (parsed.reason) return { ok: false, reason: parsed.reason };
+  const v = parsed.value;
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return { ok: false, reason: 'not_object' };
+  if (v.state !== 'online' && v.state !== 'offline') return { ok: false, reason: 'bad_state' };
+  let leds = null;
+  if (v.leds !== undefined && v.leds !== null) {
+    if (!Array.isArray(v.leds) || v.leds.length !== 3 || !v.leds.every(isLed)) return { ok: false, reason: 'bad_leds' };
+    leds = [...v.leds];
+  }
+  const int = (x) => (Number.isInteger(x) ? x : null);
+  const str = (x) => (typeof x === 'string' ? x.slice(0, 40) : null);
+  return {
+    ok: true,
+    value: {
+      state: v.state, event: str(v.event), fingers: int(v.fingers), gesture: str(v.gesture), leds,
+      ack: int(v.ack), rejected: int(v.rejected) ?? 0, reason: str(v.reason), rssi: int(v.rssi), uptime: int(v.uptime),
+    },
+  };
+}

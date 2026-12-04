@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084 wss://*.hivemq.cloud:8884; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eef2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d141d" media="(prefers-color-scheme: dark)">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Smart Hand : la caméra compte les doigts de votre main et la chaîne MQTT commande les LED d’un ESP32.">
+  <title>Smart Hand : gestes de la main et LED d’un ESP32</title>
+  <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+  <!-- Icônes : sprite SVG inline, référencé par <use href="#i-…"> (aucun style en ligne) -->
+  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8 5.4-5.8"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4.2 21 19.5H3z"/><path d="M12 10v4.2"/><path d="M12 17v.1"/></symbol>
+    <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><path d="M12 7.9v.1"/></symbol>
+    <symbol id="i-busy" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></symbol>
+    <symbol id="i-idle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3.2 3.2"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7.5h3.2l1.6-2h6.4l1.6 2H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-camera-off" viewBox="0 0 24 24"><path d="M4 7.5h3.2l1.6-2h6.4l1.6 2H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/><path d="M3.5 3.5 20.5 20.5"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 11V6"/><path d="M11 11V4"/><path d="M14 11V5"/><path d="M17 11V8"/><path d="M6.5 11h12v3a5.5 5.5 0 0 1-5.5 5.5h-1A5.5 5.5 0 0 1 6.5 14z"/><path d="M6.8 14.2 4 11.2"/></symbol>
+    <symbol id="i-hand-off" viewBox="0 0 24 24"><path d="M8 11V6"/><path d="M11 11V4"/><path d="M14 11V5"/><path d="M17 11V8"/><path d="M6.5 11h12v3a5.5 5.5 0 0 1-5.5 5.5h-1A5.5 5.5 0 0 1 6.5 14z"/><path d="M6.8 14.2 4 11.2"/><path d="M3.5 3.5 20.5 20.5"/></symbol>
+    <symbol id="i-led-on" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2.5v2.5"/><path d="M12 19v2.5"/><path d="M2.5 12H5"/><path d="M19 12h2.5"/><path d="m5.3 5.3 1.8 1.8"/><path d="m16.9 16.9 1.8 1.8"/><path d="m18.7 5.3-1.8 1.8"/><path d="m7.1 16.9-1.8 1.8"/></symbol>
+    <symbol id="i-led-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></symbol>
+    <symbol id="i-led-unknown" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" stroke-dasharray="2.6 2.6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12"/><path d="m18 6-12 12"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Aller au contenu principal</a>
+
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg class="icon icon-lg" focusable="false"><use href="#i-hand"/></svg></span>
+      <div>
+        <h1 class="brand-name" translate="no">Smart Hand</h1>
+        <p class="brand-tagline">Les gestes de votre main commandent les LED d’un ESP32.</p>
+      </div>
+    </div>
+    <!-- Indicateur général du système -->
+    <p id="overall" class="status-pill" role="status" data-level="idle">
+      <svg class="icon icon-state" aria-hidden="true" focusable="false"><use id="overall-use" href="#i-idle"/></svg>
+      <span id="overall-text">Caméra arrêtée</span>
+    </p>
+  </header>
+
+  <!-- Messages d’erreur de l’application (rempli par ui.showError) -->
+  <div id="error-banner" class="banner-slot" role="alert"></div>
+
+  <noscript><p class="noscript">Cette application a besoin de JavaScript : activez-le dans votre navigateur, puis rechargez la page.</p></noscript>
+
+  <main id="main" class="layout" tabindex="-1">
+
+    <!-- Aperçu caméra -->
+    <section class="panel panel-camera" aria-labelledby="h-camera">
+      <h2 id="h-camera" class="panel-title">Caméra</h2>
+
+      <div id="video-frame" class="video-frame is-mirrored" data-state="idle">
+        <video id="video" playsinline muted autoplay disablepictureinpicture aria-label="Aperçu de la caméra"></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <div class="video-placeholder">
+          <svg class="icon icon-xl" aria-hidden="true" focusable="false"><use href="#i-camera-off"/></svg>
+          <p id="placeholder-text">Appuyez sur «&nbsp;Démarrer la caméra&nbsp;» pour afficher votre main. L’image reste dans votre navigateur.</p>
+        </div>
+      </div>
+
+      <p id="camera-status" class="status-line" data-level="idle">
+        <svg class="icon icon-state" aria-hidden="true" focusable="false"><use id="camera-status-use" href="#i-idle"/></svg>
+        <span id="camera-status-text">Caméra arrêtée. Autorisation non demandée.</span>
+      </p>
+
+      <!-- Explication d’une erreur de caméra (refus, aucune caméra, caméra occupée, HTTPS requis) -->
+      <div id="camera-alert" role="alert"></div>
+
+      <div class="controls">
+        <button id="btn-camera" class="btn btn-primary" type="button">Démarrer la caméra</button>
+        <div class="field">
+          <label for="camera-select">Caméra à utiliser</label>
+          <select id="camera-select" name="camera" autocomplete="off" disabled>
+            <option value="">Caméra par défaut</option>
+          </select>
+        </div>
+      </div>
+      <p class="note">La vidéo est traitée dans votre navigateur : elle n’est ni enregistrée ni envoyée.</p>
+    </section>
+
+    <!-- Détection, compteur, nom du geste, main graphique -->
+    <section class="panel panel-result" aria-labelledby="h-result">
+      <h2 id="h-result" class="panel-title">Geste reconnu</h2>
+
+      <p id="detection" class="status-pill" data-level="idle">
+        <svg class="icon icon-state" aria-hidden="true" focusable="false"><use id="detection-use" href="#i-hand-off"/></svg>
+        <span id="detection-text">Détection à l’arrêt</span>
+      </p>
+
+      <div class="gesture-board">
+        <div class="count">
+          <span id="count-value" class="count-value is-empty">–</span>
+          <span id="count-unit" class="count-unit">doigts levés</span>
+        </div>
+        <div id="hand" class="hand-stage"></div>
+      </div>
+
+      <p id="gesture-name" class="gesture-name">Aucun geste</p>
+      <!-- Annonce polie pour les lecteurs d’écran : geste confirmé ou main perdue -->
+      <p id="gesture-live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+    </section>
+
+    <!-- État IoT : MQTT, ESP32, LED -->
+    <section class="panel panel-iot" aria-labelledby="h-iot">
+      <h2 id="h-iot" class="panel-title">État IoT</h2>
+
+      <div class="iot-grid">
+        <div id="mqtt-item" class="iot-item" data-level="idle">
+          <p class="status-line">
+            <svg class="icon icon-state" aria-hidden="true" focusable="false"><use id="mqtt-use" href="#i-idle"/></svg>
+            <span id="mqtt-text">MQTT : inactif</span>
+          </p>
+          <p id="mqtt-detail" class="iot-detail">Appuyez sur «&nbsp;Se connecter&nbsp;» pour publier les gestes.</p>
+          <p id="mqtt-message" class="iot-detail" hidden></p>
+          <p class="iot-note">Broker <span id="broker-kind">public</span> <span id="broker-name" translate="no">broker.hivemq.com</span> : seul le nombre de doigts y est publié.</p>
+          <div class="actions">
+            <button id="btn-mqtt" class="btn" type="button">Se connecter</button>
+            <button id="btn-mqtt-retry" class="btn btn-primary" type="button" hidden>Réessayer</button>
+          </div>
+        </div>
+
+        <div id="device-item" class="iot-item" data-level="idle">
+          <p class="status-line">
+            <svg class="icon icon-state" aria-hidden="true" focusable="false"><use id="device-use" href="#i-idle"/></svg>
+            <span id="device-text">ESP32 : état inconnu</span>
+          </p>
+          <p id="device-detail" class="iot-detail">Aucun message reçu de l’ESP32. Démarrez la simulation Wokwi.</p>
+          <dl id="device-facts" class="facts" hidden>
+            <div><dt>Dernier geste appliqué</dt><dd id="device-gesture">Aucun</dd></div>
+            <div><dt>Dernière commande confirmée</dt><dd id="device-ack">Aucune</dd></div>
+            <div><dt>Messages refusés</dt><dd id="device-rejected">0</dd></div>
+            <div id="device-reason-row" hidden><dt>Dernier motif de refus</dt><dd id="device-reason">–</dd></div>
+            <div><dt>Signal Wi-Fi</dt><dd id="device-rssi">–</dd></div>
+          </dl>
+        </div>
+
+        <div id="leds-item" class="iot-item">
+          <ul class="led-list" aria-label="État des LED de l’ESP32">
+            <li id="led-1" class="led led-1" data-state="unknown">
+              <svg class="icon" aria-hidden="true" focusable="false"><use id="led-1-use" href="#i-led-unknown"/></svg>
+              <span class="led-name">LED 1</span>
+              <span id="led-1-state" class="led-state">inconnue</span>
+            </li>
+            <li id="led-2" class="led led-2" data-state="unknown">
+              <svg class="icon" aria-hidden="true" focusable="false"><use id="led-2-use" href="#i-led-unknown"/></svg>
+              <span class="led-name">LED 2</span>
+              <span id="led-2-state" class="led-state">inconnue</span>
+            </li>
+            <li id="led-3" class="led led-3" data-state="unknown">
+              <svg class="icon" aria-hidden="true" focusable="false"><use id="led-3-use" href="#i-led-unknown"/></svg>
+              <span class="led-name">LED 3</span>
+              <span id="led-3-state" class="led-state">inconnue</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <details id="room-panel" class="disclosure disclosure-inline">
+        <summary>Salle et sujets MQTT</summary>
+        <div class="disclosure-body">
+          <p class="note">La salle isole votre démonstration sur le broker public. Elle doit être identique dans l’application et dans le programme de l’ESP32.</p>
+          <dl class="facts">
+            <div><dt>Broker</dt><dd id="cfg-broker" translate="no">–</dd></div>
+            <div><dt>Salle</dt><dd><code id="cfg-room">–</code></dd></div>
+            <div><dt>Sujet des gestes</dt><dd><code id="cfg-topic-gesture">–</code></dd></div>
+            <div><dt>Sujet d’état</dt><dd><code id="cfg-topic-status">–</code></dd></div>
+          </dl>
+          <form id="room-form" novalidate>
+            <div class="field">
+              <label for="room-input">Changer de salle (16 caractères hexadécimaux)</label>
+              <div class="inline-field">
+                <input id="room-input" name="room" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="0123456789abcdef" aria-describedby="room-error">
+                <button class="btn" type="submit">Changer de salle</button>
+              </div>
+              <p id="room-error" class="field-error" role="alert"></p>
+            </div>
+          </form>
+          <form id="broker-form" novalidate>
+            <p class="note">Broker privé (HiveMQ Cloud, avec mot de passe et TLS) : l’hôte et l’identifiant restent dans ce navigateur, le mot de passe seulement jusqu’à la fermeture de l’onglet. Rien n’est écrit dans le dépôt.</p>
+            <div class="field">
+              <label for="broker-host">Hôte du cluster (….hivemq.cloud)</label>
+              <input id="broker-host" name="broker-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="abc123.s1.eu.hivemq.cloud" aria-describedby="broker-error">
+            </div>
+            <div class="field">
+              <label for="broker-user">Identifiant</label>
+              <input id="broker-user" name="broker-user" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64">
+            </div>
+            <div class="field">
+              <label for="broker-pass">Mot de passe</label>
+              <input id="broker-pass" name="broker-pass" type="password" autocomplete="off" maxlength="128">
+              <p id="broker-error" class="field-error" role="alert"></p>
+            </div>
+            <div class="actions">
+              <button class="btn btn-primary" type="submit">Utiliser ce broker</button>
+              <button id="btn-broker-reset" class="btn" type="button" hidden>Revenir au broker public</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    </section>
+
+    <!-- Historique des 8 derniers événements -->
+    <section class="panel panel-history" aria-labelledby="h-history">
+      <h2 id="h-history" class="panel-title">Historique</h2>
+      <figure class="timeline-figure">
+        <svg id="timeline" class="timeline" viewBox="0 0 300 80" role="img" aria-label="Courbe du nombre de doigts confirmés sur les deux dernières minutes">
+          <line class="timeline-grid" x1="0" y1="72" x2="300" y2="72"/>
+          <line class="timeline-grid" x1="0" y1="8" x2="300" y2="8"/>
+          <path id="timeline-path" class="timeline-path" d=""/>
+        </svg>
+        <figcaption id="timeline-caption" class="note">Doigts confirmés (0 en bas, 5 en haut) sur 2 minutes. Aucun geste pour le moment.</figcaption>
+      </figure>
+      <ol id="history-list" class="history-list" aria-label="Derniers événements, du plus récent au plus ancien"></ol>
+      <p id="history-empty" class="empty">Aucun événement pour le moment.</p>
+    </section>
+
+    <!-- Test et débogage : repliés par défaut -->
+    <div class="tools">
+      <details id="test-panel" class="disclosure">
+        <summary>Test sans caméra</summary>
+        <div class="disclosure-body">
+          <p class="note">Publiez un geste ou un message invalide sur le sujet de la salle pour vérifier la chaîne MQTT et l’ESP32.</p>
+          <p id="test-hint" class="note">Connectez MQTT pour activer ces boutons.</p>
+
+          <fieldset>
+            <legend>Publier un geste valide</legend>
+            <div class="test-grid">
+              <button id="test-count-0" class="btn btn-test" type="button" disabled><span class="btn-num">0</span><span class="btn-sub">Main fermée</span></button>
+              <button id="test-count-1" class="btn btn-test" type="button" disabled><span class="btn-num">1</span><span class="btn-sub">Un doigt levé</span></button>
+              <button id="test-count-2" class="btn btn-test" type="button" disabled><span class="btn-num">2</span><span class="btn-sub">Deux doigts levés</span></button>
+              <button id="test-count-3" class="btn btn-test" type="button" disabled><span class="btn-num">3</span><span class="btn-sub">Trois doigts levés</span></button>
+              <button id="test-count-4" class="btn btn-test" type="button" disabled><span class="btn-num">4</span><span class="btn-sub">Quatre doigts levés</span></button>
+              <button id="test-count-5" class="btn btn-test" type="button" disabled><span class="btn-num">5</span><span class="btn-sub">Main ouverte</span></button>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="invalid-select">Message invalide à publier</label>
+            <select id="invalid-select" name="invalid-message" autocomplete="off">
+              <option value="not-json">Texte qui n’est pas du JSON</option>
+              <option value="empty-object">Objet vide</option>
+              <option value="fingers-6">Six doigts (hors limites)</option>
+              <option value="fingers-neg">Nombre de doigts négatif</option>
+              <option value="fingers-float">Nombre de doigts décimal</option>
+              <option value="fingers-string">Nombre de doigts écrit en texte</option>
+              <option value="gesture-unknown">Nom de geste inconnu</option>
+              <option value="gesture-mismatch">Nom de geste incohérent avec le nombre</option>
+              <option value="detected-false">Champ « detected » à faux</option>
+              <option value="detected-missing">Champ « detected » absent</option>
+              <option value="array">Tableau JSON au lieu d’un objet</option>
+              <option value="null">Valeur null</option>
+              <option value="seq-negative">Compteur « seq » négatif</option>
+              <option value="too-big">Message trop volumineux (plus de 256 octets)</option>
+            </select>
+            <p id="invalid-expected" class="note">Rejet attendu : JSON illisible (bad_json).</p>
+            <div class="actions">
+              <button id="btn-invalid" class="btn" type="button" disabled>Publier ce message invalide</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details id="calib-panel" class="disclosure">
+        <summary>Calibrage de la main</summary>
+        <div class="disclosure-body">
+          <p class="note">Adapte les seuils de comptage à votre main et à votre caméra : montrez d’abord la main grande ouverte, puis le poing fermé, face à la caméra.</p>
+          <p id="calib-message" class="note" role="status" aria-live="polite">Démarrez la caméra pour lancer le calibrage.</p>
+          <progress id="calib-progress" class="calib-progress" max="100" value="0" aria-label="Progression du calibrage" hidden></progress>
+          <div class="actions">
+            <button id="btn-calib-start" class="btn btn-primary" type="button" disabled>Calibrer</button>
+            <button id="btn-calib-reset" class="btn" type="button" hidden>Revenir aux réglages par défaut</button>
+          </div>
+        </div>
+      </details>
+
+      <details id="acc-panel" class="disclosure">
+        <summary>Test de précision</summary>
+        <div class="disclosure-body">
+          <p class="note">Mesure la précision du comptage : la page demande 18 gestes à tour de rôle (3 fois chaque geste de 0 à 5 doigts), laisse 2,5 s pour prendre la pose puis mesure 1,5 s. Environ 1 minute 15. Faites le calibrage avant.</p>
+          <p id="acc-message" class="note" role="status" aria-live="polite">Démarrez la caméra pour lancer le test.</p>
+          <progress id="acc-progress" class="calib-progress" max="100" value="0" aria-label="Progression de la mesure" hidden></progress>
+          <div class="actions">
+            <button id="btn-acc-start" class="btn btn-primary" type="button" disabled>Lancer le test</button>
+            <button id="btn-acc-cancel" class="btn" type="button" hidden>Annuler</button>
+            <button id="btn-acc-copy" class="btn" type="button" hidden>Copier le résultat</button>
+          </div>
+          <pre id="acc-result" class="acc-result" tabindex="0" aria-label="Résultat du test de précision" hidden></pre>
+        </div>
+      </details>
+
+      <details id="debug-panel" class="disclosure">
+        <summary>Débogage</summary>
+        <div class="disclosure-body">
+          <dl class="facts">
+            <div><dt>Images par seconde</dt><dd id="debug-fps">–</dd></div>
+            <div><dt>Modèle de détection</dt><dd id="debug-model">pas encore chargé</dd></div>
+          </dl>
+          <p id="debug-empty" class="note">Aucune mesure : démarrez la caméra et montrez une main.</p>
+          <dl id="debug-metrics" class="metrics"></dl>
+        </div>
+      </details>
+    </div>
+
+  </main>
+
+  <footer class="app-footer">
+    <p>Smart Hand : projet IoT de reconnaissance de gestes (MediaPipe, MQTT, ESP32 sous Wokwi). La vidéo reste dans le navigateur ; le broker MQTT est public, n’y envoyez rien de sensible.</p>
+  </footer>
+
+</body>
+</html>
