@@ -51,3 +51,8 @@ Autres constats : testament `{"state":"offline"}` publié par le broker à l'arr
 1. `npm start` puis ouvrir `http://localhost:5173/` dans Chrome ; démarrer la caméra (T01) ; présenter 0 à 5 doigts dans plusieurs orientations (T03–T10). Ouvrir « Débogage » pour lire les rapports et angles par doigt ; ajuster `CONFIG.recognition` si besoin.
 2. Ouvrir le projet Wokwi (onglet visible), le lancer, puis démarrer la caméra : vérifier que les LED suivent (T11, T13) et couper MQTT (T14).
 3. Téléphone : servir `web-app/` en HTTPS (hébergement statique, sur votre accord) puis tester (T15).
+
+
+## 2026-12-04 : rejeu sur l’ESP32 simulé (L5/L6)
+
+Bibliothèques épinglées (ArduinoJson 7.4.3, PubSubClient 2.8.0, Adafruit SSD1306 2.5.18, Adafruit GFX 1.12.6). Chrome au premier plan : simulation à 100 %, `[MQTT] connecte`, OLED « En attente d’un geste / MQTT OK ». Six gestes publiés par `tools/mqtt-cli.mjs` : six événements `applied`, LED [0,0,1] pour 3 doigts et [1,1,1] pour 5, `ack` 103 et 105. Quatorze messages invalides publiés : compteur `rejected` = 14, LED inchangées. Motifs vus dans la console série ou le sujet d’état : bad_json, bad_fingers, not_object, bad_seq, bad_gesture, mismatch, too_big. **Non prouvé** : les motifs des 7 autres messages un par un ; l’aller-retour avec la page web ; le comportement de la simulation quand la fenêtre n’est pas au premier plan (18-38 %, déconnexions MQTT).
