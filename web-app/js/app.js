@@ -3,7 +3,7 @@ import { CONFIG, GESTURES, topicsFor } from './config.js';
 import { createUi } from './ui.js';
 import { createCamera } from './camera.js';
 import { createHandDetector } from './handDetection.js';
-import { analyzeHand, toIsotropic } from './gestureRecognition.js';
+import { analyzeHand, toIsotropic, POSES } from './gestureRecognition.js';
 import { GestureStabilizer } from './stabilizer.js';
 import { createMqttLink } from './mqtt.js';
 import { BAD_PAYLOADS } from './testPayloads.js';
@@ -101,6 +101,8 @@ function stepCalibration(analysis) {
 }
 ui.setCalibration({ message: describeCalibration(), saved: !!thresholds });
 
+const poseLabel = (g, analysis) => (analysis?.count === g.count && analysis.pose ? `${POSES[analysis.pose]} (${g.label.toLowerCase()})` : g.label);
+
 // ---- Boucle de détection ----
 function frame(gen) {
   if (!running || gen !== loopGen) return;
@@ -124,13 +126,13 @@ function frame(gen) {
   if (r.event === 'lost') { ui.setGesture(null); hist('Aucune main détectée', 'hand-lost'); }
   if (r.event === 'gesture') {
     const g = GESTURES[r.stableCount];
-    ui.setGesture({ count: g.count, id: g.id, label: g.label, fingers: analysis.fingers });
-    hist(g.label, 'gesture', g.count);
+    ui.setGesture({ count: g.count, id: g.id, label: poseLabel(g, analysis), fingers: analysis.fingers });
+    hist(poseLabel(g, analysis), 'gesture', g.count);
     if (!calibrator.active) { timeline.record(g.count, Date.now()); redrawTimeline(); }
     if (link && !calibrator.active) link.publishGesture(g.count);
   } else if (analysis && r.stableCount === analysis.count) {
     const g = GESTURES[r.stableCount];
-    ui.setGesture({ count: g.count, id: g.id, label: g.label, fingers: analysis.fingers });
+    ui.setGesture({ count: g.count, id: g.id, label: poseLabel(g, analysis), fingers: analysis.fingers });
   }
   if (debugOpen) ui.setDebugMetrics(analysis?.metrics ?? null);
   frames += 1;

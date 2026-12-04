@@ -45,6 +45,15 @@ export function gestureFromCount(count) {
   return Number.isInteger(count) && GESTURES[count] ? GESTURES[count] : null;
 }
 
+// Poses affichées seulement dans la page (aucun changement du contrat MQTT ni de l'ESP32) : le nombre de doigts
+// envoyé reste celui du geste (pouce levé = 1, victoire = 2).
+export const POSES = Object.freeze({ THUMBS_UP: 'Pouce levé', VICTORY: 'Victoire' });
+export function poseOf(f, count) {
+  if (count === 1 && f.thumb) return 'THUMBS_UP';
+  if (count === 2 && f.index && f.middle) return 'VICTORY';
+  return null;
+}
+
 export function analyzeHand(landmarks, options = {}) {
   checkLandmarks(landmarks);
   const o = { ...CONFIG.recognition, ...options };
@@ -68,5 +77,5 @@ export function analyzeHand(landmarks, options = {}) {
 
   const ordered = { thumb: fingers.thumb, index: fingers.index, middle: fingers.middle, ring: fingers.ring, pinky: fingers.pinky };
   const count = Object.values(ordered).filter(Boolean).length;
-  return { fingers: ordered, count, gesture: GESTURES[count].id, metrics };
+  return { fingers: ordered, count, gesture: GESTURES[count].id, pose: poseOf(ordered, count), metrics };
 }

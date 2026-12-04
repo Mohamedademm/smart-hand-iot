@@ -61,3 +61,21 @@ test('gestureFromCount : six gestes du CDC, hors plage -> null', () => {
   GESTURES.forEach((g, i) => assert.equal(gestureFromCount(i).id, g.id));
   assert.equal(gestureFromCount(6), null); assert.equal(gestureFromCount(-1), null); assert.equal(gestureFromCount(1.5), null);
 });
+
+test('pose : pouce seul -> THUMBS_UP (1 doigt), index + majeur -> VICTORY (2 doigts)', () => {
+  const thumb = analyzeHand(syntheticHand({ open: { thumb: true } }));
+  assert.equal(thumb.count, 1); assert.equal(thumb.pose, 'THUMBS_UP');
+  const v = analyzeHand(syntheticHand({ open: { index: true, middle: true } }));
+  assert.equal(v.count, 2); assert.equal(v.pose, 'VICTORY');
+});
+
+test('pose : index seul, majeur + annulaire, poing et main ouverte -> aucune pose', () => {
+  for (const open of [{ index: true }, { middle: true, ring: true }, {}, fromMask(31), { thumb: true, index: true }]) {
+    assert.equal(analyzeHand(syntheticHand({ open })).pose, null, JSON.stringify(open));
+  }
+});
+
+test('pose : le comptage envoyé reste celui du geste (contrat MQTT inchangé)', () => {
+  assert.equal(analyzeHand(syntheticHand({ open: { thumb: true } })).gesture, 'ONE_FINGER');
+  assert.equal(analyzeHand(syntheticHand({ open: { index: true, middle: true } })).gesture, 'TWO_FINGERS');
+});
