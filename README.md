@@ -78,6 +78,8 @@ Le navigateur du téléphone n'autorise la caméra que sur une page **HTTPS**. D
 
 Bon éclairage, main entière dans l'image, fond uni. Ouvrez « Débogage » pour voir les images par seconde et, pour chaque doigt, le rapport de distance et l'angle ; les seuils se règlent dans `CONFIG.recognition` (`web-app/js/config.js`).
 
+Calibrage : dans la page, ouvrez « Calibrage de la main », cliquez sur « Calibrer », montrez la main ouverte puis le poing (environ 3 s par pose). Les seuils sont enregistrés dans le navigateur ; « Revenir aux réglages par défaut » les efface. Prochaines améliorations : [documentation/PLAN-AMELIORATIONS.md](documentation/PLAN-AMELIORATIONS.md).
+
 ## 7. Démonstration (scénario)
 
 1. `npm start`, Wokwi lancé et visible. 2. Démarrer la caméra. 3. Poing : LED éteintes, OLED « POING ». 4. Index levé : LED 1, OLED « 1 DOIGT ». 5. Deux, trois, quatre doigts puis main ouverte. 6. Retirer la main : « Aucune main détectée », LED inchangées. 7. « Couper MQTT » : état déconnecté, interface utilisable.

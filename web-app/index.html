@@ -246,6 +246,19 @@
         </div>
       </details>
 
+      <details id="calib-panel" class="disclosure">
+        <summary>Calibrage de la main</summary>
+        <div class="disclosure-body">
+          <p class="note">Adapte les seuils de comptage à votre main et à votre caméra : montrez d’abord la main grande ouverte, puis le poing fermé, face à la caméra.</p>
+          <p id="calib-message" class="note" role="status" aria-live="polite">Démarrez la caméra pour lancer le calibrage.</p>
+          <progress id="calib-progress" class="calib-progress" max="100" value="0" aria-label="Progression du calibrage" hidden></progress>
+          <div class="actions">
+            <button id="btn-calib-start" class="btn btn-primary" type="button" disabled>Calibrer</button>
+            <button id="btn-calib-reset" class="btn" type="button" hidden>Revenir aux réglages par défaut</button>
+          </div>
+        </div>
+      </details>
+
       <details id="debug-panel" class="disclosure">
         <summary>Débogage</summary>
         <div class="disclosure-body">

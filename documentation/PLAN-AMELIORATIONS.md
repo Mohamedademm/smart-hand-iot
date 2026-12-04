@@ -1,0 +1,34 @@
+# Plan de travail des améliorations (v1.1)
+
+Date : 2026-12-04 · Suite du [plan de travail](PLAN-DE-TRAVAIL.md) · Règle Vortex : aucune tâche n'est terminée sans verdict écrit de Boss (PASS/FAIL, preuve, une amélioration).
+
+## 1. Objectif
+Passer de « fonctionne en simulation » à « fiable sur de vraies mains, utilisable sur téléphone, démontrable ». Chaque lot est livrable seul.
+
+## 2. Lots
+
+| Lot | Contenu | Dépendances | Fichiers exclusifs | Critère d'acceptation | État |
+|---|---|---|---|---|---|
+| L1 | Poser la note CSP sur GitHub | – | `NOTES-TECHNIQUES.md` | Commit visible sur `main` | **Fait** |
+| L2 | **Calibrage guidé** (main ouverte, puis poing ; seuils au milieu ; stockage navigateur ; réinitialisation) | – | `web-app/js/calibration.js`, `app.js`, `ui.js`, `index.html`, `tests/calibration.test.mjs` | 10 tests unitaires verts ; pas de publication MQTT pendant le calibrage ; poses trop proches refusées avec message | **Fait**, non essayé sur vraie main |
+| L3 | Validation sur vraies mains (PC puis téléphone) : 6 gestes × 3 éclairages, tableau de confusion dans `tests.md` | L2 | `documentation/tests.md` | ≥ 90 % de gestes corrects par pose après calibrage | À faire (utilisateur + moi pour le dépouillement) |
+| L4 | Publication automatique de la page (GitHub Actions → Pages) | – | `.github/workflows/pages.yml` | Un push sur `main` met la page à jour sans manipulation | À faire |
+| L5 | Épinglage des bibliothèques Wokwi (ArduinoJson, PubSubClient, Adafruit) et recompilation du firmware | – | `wokwi/libraries.txt`, `esp32/sketch.ino` | Compilation OK, 6 gestes + 14 messages invalides rejoués | À faire (dépend de la simulation visible) |
+| L6 | Aller-retour complet page → ESP32 → page dans une seule session (Wokwi visible) | L5 | `documentation/tests.md` | LED et OLED suivent chaque geste ; page affiche « ESP32 : en ligne » | À faire |
+| L7 | Démonstration filmée (GIF ou vidéo) page + Wokwi côte à côte | L3, L6 | `documentation/screenshots/`, `README.md` | Scénario du README §7 déroulé sans coupure | À faire |
+| L8 | Broker privé avec authentification et TLS (ESP32 port 8883) | accord de l'utilisateur (compte broker) | `config.js`, `sketch.ino`, `CONTRAT-MQTT.md` | Plus de broker public ; aucun secret dans le dépôt | À décider |
+| L9 | Gestes supplémentaires (pouce levé, victoire) et courbe d'historique | L3 | `gestureRecognition.js`, contrat, firmware | Contrat mis à jour des deux côtés ; tests de cohérence verts | Optionnel |
+
+## 3. Ordre
+L2 → (L3 ‖ L4 ‖ L5) → L6 → L7 ; L8 et L9 après décision. L3 est la plus utile : tant qu'elle n'est pas faite, la précision réelle est inconnue.
+
+## 4. Risques
+| Risque | Parade |
+|---|---|
+| Calibrage faussé par une mauvaise pose | Poses trop proches refusées ; médiane (robuste aux images aberrantes) ; réinitialisation en un clic |
+| Seuils enregistrés d'une autre caméra | Bouton de réinitialisation ; valeurs hors bornes ignorées au chargement |
+| Wokwi lent quand l'onglet est masqué | Garder l'onglet visible (documenté) |
+| Broker public indisponible | Alternative `broker.emqx.io` documentée ; L8 |
+
+## 5. Verdict de Boss attendu
+Pour L2 : relire `calibration.js` et le branchement dans `app.js`, rejouer `npm test`, puis rendre PASS/FAIL. Tant que L3 n'est pas faite, le verdict reste « non prouvé sur vraie main ».

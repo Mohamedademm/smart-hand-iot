@@ -187,6 +187,12 @@ export function createUi(doc = document) {
       const use = doc.createElementNS('http://www.w3.org/2000/svg', 'use'); use.setAttribute('href', '#i-error'); svg.appendChild(use);
       const p = doc.createElement('p'); p.textContent = message; box.append(svg, p); $('error-banner').replaceChildren(box);
     }),
+    setCalibration: safe(({ message, progress, canStart, active, saved } = {}) => {
+      if (message != null) $('calib-message').textContent = message;
+      const bar = $('calib-progress'); bar.hidden = progress == null; if (progress != null) bar.value = Math.round(progress * 100);
+      if (canStart != null || active != null) { $('btn-calib-start').disabled = !!active || canStart === false; $('btn-calib-start').textContent = active ? 'Calibrage en cours…' : 'Calibrer'; }
+      if (saved != null) $('btn-calib-reset').hidden = !saved;
+    }),
     clearError: safe(() => $('error-banner').replaceChildren()),
     getVideoElement: () => $('video'),
     getOverlayCanvas: () => $('overlay'),
@@ -216,6 +222,8 @@ export function createUi(doc = document) {
   const expected = () => { $('invalid-expected').textContent = `Rejet attendu côté ESP32 : ${EXPECTED_REASON[sel.value] ?? 'inconnu'}.`; };
   sel.addEventListener('change', expected); expected();
   $('btn-invalid').addEventListener('click', () => emit('test:invalid', { name: sel.value }));
+  $('btn-calib-start').addEventListener('click', () => emit('calib:start'));
+  $('btn-calib-reset').addEventListener('click', () => emit('calib:reset'));
   $('debug-panel').addEventListener('toggle', () => emit('debug:toggle', { open: $('debug-panel').open }));
 
   overall();

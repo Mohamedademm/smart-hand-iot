@@ -25,3 +25,12 @@ test('index.html : aucun style en ligne et CSP présente', () => {
   assert.doesNotMatch(html, /\sstyle\s*=/i);
   assert.match(html, /Content-Security-Policy/);
 });
+
+test('le calibrage est branché : seuils appliqués à l\'analyse, pas de publication pendant le calibrage', () => {
+  const app = read('js/app.js');
+  assert.match(app, /analyzeHand\(pts, thresholds \?\? \{\}\)/);
+  assert.match(app, /if \(link && !calibrator\.active\) link\.publishGesture/);
+  assert.match(app, /!calibrator\.active && stab\.present/);
+  const html = read('index.html');
+  for (const id of ['calib-panel', 'btn-calib-start', 'btn-calib-reset', 'calib-message', 'calib-progress']) assert.match(html, new RegExp(`id="${id}"`));
+});

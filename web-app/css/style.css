@@ -654,3 +654,5 @@ legend { padding: 0; margin-bottom: 0.5rem; }
   .hand[data-state="none"] .finger-up { fill: GrayText; }
   .status-pill, .callout, .led, .btn, select, input[type="text"] { border: 2px solid ButtonText; }
 }
+
+.calib-progress { width: 100%; height: 0.75rem; accent-color: var(--accent, #3b82f6); }
