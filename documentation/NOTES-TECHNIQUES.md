@@ -72,3 +72,7 @@ Conséquence : **aucun style en ligne** (`style="…"` ou `setAttribute('style')
 ## 7. Contraintes de la machine
 
 Pas de Python (raccourci du Microsoft Store seulement) ; Node 24 disponible ; certains binaires natifs sont bloqués par App Control : projet **sans build** et sans dépendance npm.
+
+## Erreurs rouges attendues dans la console (MediaPipe)
+
+`Connecting to 'https://odml.pa.googleapis.com/v1/log' violates the following Content Security Policy directive` : MediaPipe tente d'envoyer des journaux d'usage à Google. La CSP (`connect-src`) le bloque volontairement : la détection fonctionne (« Graph successfully started running ») et rien ne part chez Google. Ne pas ajouter ce domaine à la CSP. Les avertissements `OpenGL error checking is disabled` et `NORM_RECT without IMAGE_DIMENSIONS` viennent de la bibliothèque et sont sans effet.
