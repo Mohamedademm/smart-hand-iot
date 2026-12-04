@@ -9,6 +9,7 @@ import { createMqttLink } from './mqtt.js';
 import { BAD_PAYLOADS } from './testPayloads.js';
 import { loadBroker, saveBroker, clearBroker, brokerConfig } from './brokerSettings.js';
 import { createTimeline, stepPath } from './timeline.js';
+import { createAccuracyTest, formatReport } from './accuracy.js';
 import { createCalibrator, loadCalibration, saveCalibration, clearCalibration } from './calibration.js';
 
 const params = new URLSearchParams(location.search);
@@ -27,6 +28,9 @@ const detector = createHandDetector();
 const store = (() => { try { return window.localStorage; } catch { return null; } })();
 let thresholds = store ? loadCalibration(store) : null;
 const calibrator = createCalibrator();
+const accTest = createAccuracyTest();
+const busy = () => calibrator.active || accTest.active;
+let lastFps = null;
 const timeline = createTimeline();
 const redrawTimeline = () => { const now = Date.now(); const pts = timeline.points(now); ui.setTimeline(stepPath(pts, now, timeline.windowMs), pts.length > 0); };
 let cameraActive = false;
@@ -45,7 +49,7 @@ ui.setGesture(null);
 ui.setDetection({ handPresent: false });
 ui.setDevice({ state: 'unknown' });
 
-const camera = createCamera({ videoEl: video, onState: (s) => { ui.setCamera(s); cameraActive = s.state === 'active'; if (!cameraActive) cancelCalibration(); ui.setCalibration({ canStart: cameraActive }); if (s.state !== 'active') stopLoop(); } });
+const camera = createCamera({ videoEl: video, onState: (s) => { ui.setCamera(s); cameraActive = s.state === 'active'; if (!cameraActive) { cancelCalibration(); cancelAccuracy(); } ui.setCalibration({ canStart: cameraActive }); ui.setAccuracy({ canStart: cameraActive }); if (s.state !== 'active') stopLoop(); } });
 ui.setCamera({ state: 'idle' });
 
 // ---- MQTT ----
@@ -80,7 +84,7 @@ setInterval(() => { // 3 battements manqués -> hors ligne
 let loopGen = 0;
 let lastFrameAt = 0;
 // Ne republie que si une image a été analysée récemment (onglet masqué ou flux figé : rien n'est envoyé).
-function publishCurrent() { if (link && !calibrator.active && stab.present && stab.stable !== null && performance.now() - lastFrameAt < 500) link.publishGesture(stab.stable); }
+function publishCurrent() { if (link && !busy() && stab.present && stab.stable !== null && performance.now() - lastFrameAt < 500) link.publishGesture(stab.stable); }
 function startRefresh() { clearInterval(refreshTimer); refreshTimer = setInterval(publishCurrent, CONFIG.mqtt.refreshMs); }
 
 // ---- Calibrage guidé ----
@@ -103,6 +107,27 @@ ui.setCalibration({ message: describeCalibration(), saved: !!thresholds });
 
 const poseLabel = (g, analysis) => (analysis?.count === g.count && analysis.pose ? `${POSES[analysis.pose]} (${g.label.toLowerCase()})` : g.label);
 
+// ---- Test de précision guidé (L3) ----
+function cancelAccuracy() { if (accTest.active) { accTest.cancel(); ui.setAccuracy({ message: 'Test annulé.', progress: null, active: false }); } }
+function stepAccuracy(count) {
+  const v = accTest.add(count, performance.now());
+  if (v.done) {
+    const report = formatReport(v.summary, { fps: lastFps, calibrated: !!thresholds });
+    hist(`Test de précision : ${Math.round(v.summary.overall * 100)} %`, 'info'); stab.reset();
+    ui.setAccuracy({ message: 'Test terminé. Copiez le résultat ci-dessous et envoyez-le.', progress: null, active: false, report });
+    return;
+  }
+  const g = GESTURES[v.target];
+  const what = v.target === 0 ? 'le poing fermé' : v.target === 5 ? 'la main grande ouverte' : `${v.target} doigt${v.target > 1 ? 's' : ''} levé${v.target > 1 ? 's' : ''}`;
+  ui.setAccuracy({ message: `Essai ${v.index + 1}/${v.total} : montrez ${what} (${g.label.toLowerCase()}). ${v.settling ? 'Prenez la pose…' : 'Mesure en cours…'}`, progress: v.progress, active: true });
+}
+ui.on('acc:start', () => {
+  if (!cameraActive || busy()) return;
+  accTest.start(performance.now()); stab.reset(); hist('Test de précision démarré');
+  ui.setAccuracy({ message: 'Préparez-vous…', progress: 0, active: true, report: null });
+});
+ui.on('acc:cancel', cancelAccuracy);
+
 // ---- Boucle de détection ----
 function frame(gen) {
   if (!running || gen !== loopGen) return;
@@ -119,6 +144,7 @@ function frame(gen) {
   }
   lastAnalysis = analysis;
   if (calibrator.active) stepCalibration(analysis);
+  if (accTest.active) stepAccuracy(analysis?.count ?? null);
   const r = stab.update({ detected: count !== null, count: count ?? undefined });
   ui.drawOverlay(res.detected ? { landmarks: res.landmarks } : null);
   ui.setDetection({ handPresent: r.handPresent });
@@ -128,8 +154,8 @@ function frame(gen) {
     const g = GESTURES[r.stableCount];
     ui.setGesture({ count: g.count, id: g.id, label: poseLabel(g, analysis), fingers: analysis.fingers });
     hist(poseLabel(g, analysis), 'gesture', g.count);
-    if (!calibrator.active) { timeline.record(g.count, Date.now()); redrawTimeline(); }
-    if (link && !calibrator.active) link.publishGesture(g.count);
+    if (!busy()) { timeline.record(g.count, Date.now()); redrawTimeline(); }
+    if (link && !busy()) link.publishGesture(g.count);
   } else if (analysis && r.stableCount === analysis.count) {
     const g = GESTURES[r.stableCount];
     ui.setGesture({ count: g.count, id: g.id, label: poseLabel(g, analysis), fingers: analysis.fingers });
@@ -137,7 +163,7 @@ function frame(gen) {
   if (debugOpen) ui.setDebugMetrics(analysis?.metrics ?? null);
   frames += 1;
   const now = performance.now();
-  if (now - fpsT >= 1000) { ui.setFps((frames * 1000) / (now - fpsT)); redrawTimeline(); frames = 0; fpsT = now; }
+  if (now - fpsT >= 1000) { lastFps = (frames * 1000) / (now - fpsT); ui.setFps(lastFps); redrawTimeline(); frames = 0; fpsT = now; }
 }
 function schedule(gen) { const f = () => frame(gen); if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(f); else requestAnimationFrame(f); }
 function startLoop() { if (running) return; running = true; loopGen += 1; stab.reset(); startRefresh(); schedule(loopGen); }
@@ -167,7 +193,7 @@ ui.on('camera:start', ({ deviceId } = {}) => startCamera(deviceId));
 ui.on('camera:stop', () => { camera.stop(); hist('Caméra arrêtée'); });
 ui.on('camera:switch', async ({ deviceId } = {}) => { if (camera.state === 'active') { camera.stop(); await startCamera(deviceId); } });
 ui.on('calib:start', () => {
-  if (!cameraActive || calibrator.active) return;
+  if (!cameraActive || busy()) return;
   calibrator.start(); stab.reset(); hist('Calibrage démarré');
   ui.setCalibration({ message: CALIB_TEXT.open, progress: 0, active: true });
 });

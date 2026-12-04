@@ -29,8 +29,8 @@ test('index.html : aucun style en ligne et CSP présente', () => {
 test('le calibrage est branché : seuils appliqués à l\'analyse, pas de publication pendant le calibrage', () => {
   const app = read('js/app.js');
   assert.match(app, /analyzeHand\(pts, thresholds \?\? \{\}\)/);
-  assert.match(app, /if \(link && !calibrator\.active\) link\.publishGesture/);
-  assert.match(app, /!calibrator\.active && stab\.present/);
+  assert.ok(app.includes('if (link && !busy()) link.publishGesture'));
+  assert.ok(app.includes('!busy() && stab.present'));
   const html = read('index.html');
   for (const id of ['calib-panel', 'btn-calib-start', 'btn-calib-reset', 'calib-message', 'calib-progress']) assert.match(html, new RegExp(`id="${id}"`));
 });
@@ -42,4 +42,12 @@ test('publication automatique : tests avant déploiement, déclenchée par web-a
   assert.match(wf, /permissions:\s*\n\s*contents: write/);
   assert.ok(wf.indexOf('npm test') < wf.indexOf('git push'));
   assert.doesNotMatch(wf, /pull_request_target/);
+});
+
+test("le test de précision est branché : aucune publication MQTT pendant le test, panneau présent", () => {
+  const app = read("js/app.js");
+  assert.ok(app.includes('const busy = () => calibrator.active || accTest.active;'));
+  assert.ok(app.includes('if (accTest.active) stepAccuracy('));
+  const html = read("index.html");
+  for (const id of ["acc-panel", "btn-acc-start", "btn-acc-cancel", "btn-acc-copy", "acc-result", "acc-message", "acc-progress"]) assert.match(html, new RegExp("id=\"" + id + "\""));
 });

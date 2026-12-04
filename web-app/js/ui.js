@@ -203,6 +203,12 @@ export function createUi(doc = document) {
       $("timeline-path").setAttribute("d", d || "");
       $("timeline-caption").textContent = hasData ? "Doigts confirmés (0 en bas, 5 en haut) sur 2 minutes." : "Doigts confirmés (0 en bas, 5 en haut) sur 2 minutes. Aucun geste pour le moment.";
     }),
+    setAccuracy: safe(({ message, progress, canStart, active, report } = {}) => {
+      if (message != null) $('acc-message').textContent = message;
+      const bar = $('acc-progress'); bar.hidden = progress == null; if (progress != null) bar.value = Math.round(progress * 100);
+      if (canStart != null || active != null) { $('btn-acc-start').disabled = !!active || canStart === false; $('btn-acc-cancel').hidden = !active; }
+      if (report !== undefined) { const pre = $('acc-result'); pre.hidden = !report; pre.textContent = report ?? ''; $('btn-acc-copy').hidden = !report; }
+    }),
     clearError: safe(() => $('error-banner').replaceChildren()),
     getVideoElement: () => $('video'),
     getOverlayCanvas: () => $('overlay'),
@@ -232,6 +238,13 @@ export function createUi(doc = document) {
   const expected = () => { $('invalid-expected').textContent = `Rejet attendu côté ESP32 : ${EXPECTED_REASON[sel.value] ?? 'inconnu'}.`; };
   sel.addEventListener('change', expected); expected();
   $('btn-invalid').addEventListener('click', () => emit('test:invalid', { name: sel.value }));
+  $('btn-acc-start').addEventListener('click', () => emit('acc:start'));
+  $('btn-acc-cancel').addEventListener('click', () => emit('acc:cancel'));
+  $('btn-acc-copy').addEventListener('click', async () => {
+    const text = $('acc-result').textContent;
+    try { await navigator.clipboard.writeText(text); $('acc-message').textContent = 'Résultat copié.'; }
+    catch { $('acc-result').focus(); $('acc-message').textContent = 'Copie impossible : sélectionnez le texte ci-dessous et copiez-le (Ctrl+C).'; }
+  });
   $('btn-calib-start').addEventListener('click', () => emit('calib:start'));
   $('btn-calib-reset').addEventListener('click', () => emit('calib:reset'));
   $('broker-form').addEventListener('submit', (e) => {

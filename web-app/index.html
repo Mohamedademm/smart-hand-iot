@@ -287,6 +287,21 @@
         </div>
       </details>
 
+      <details id="acc-panel" class="disclosure">
+        <summary>Test de précision</summary>
+        <div class="disclosure-body">
+          <p class="note">Mesure la précision du comptage : la page demande 18 gestes à tour de rôle (3 fois chaque geste de 0 à 5 doigts), laisse 2,5 s pour prendre la pose puis mesure 1,5 s. Environ 1 minute 15. Faites le calibrage avant.</p>
+          <p id="acc-message" class="note" role="status" aria-live="polite">Démarrez la caméra pour lancer le test.</p>
+          <progress id="acc-progress" class="calib-progress" max="100" value="0" aria-label="Progression de la mesure" hidden></progress>
+          <div class="actions">
+            <button id="btn-acc-start" class="btn btn-primary" type="button" disabled>Lancer le test</button>
+            <button id="btn-acc-cancel" class="btn" type="button" hidden>Annuler</button>
+            <button id="btn-acc-copy" class="btn" type="button" hidden>Copier le résultat</button>
+          </div>
+          <pre id="acc-result" class="acc-result" tabindex="0" aria-label="Résultat du test de précision" hidden></pre>
+        </div>
+      </details>
+
       <details id="debug-panel" class="disclosure">
         <summary>Débogage</summary>
         <div class="disclosure-body">
