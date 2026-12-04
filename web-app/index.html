@@ -216,6 +216,14 @@
     <!-- Historique des 8 derniers événements -->
     <section class="panel panel-history" aria-labelledby="h-history">
       <h2 id="h-history" class="panel-title">Historique</h2>
+      <figure class="timeline-figure">
+        <svg id="timeline" class="timeline" viewBox="0 0 300 80" role="img" aria-label="Courbe du nombre de doigts confirmés sur les deux dernières minutes">
+          <line class="timeline-grid" x1="0" y1="72" x2="300" y2="72"/>
+          <line class="timeline-grid" x1="0" y1="8" x2="300" y2="8"/>
+          <path id="timeline-path" class="timeline-path" d=""/>
+        </svg>
+        <figcaption id="timeline-caption" class="note">Doigts confirmés (0 en bas, 5 en haut) sur 2 minutes. Aucun geste pour le moment.</figcaption>
+      </figure>
       <ol id="history-list" class="history-list" aria-label="Derniers événements, du plus récent au plus ancien"></ol>
       <p id="history-empty" class="empty">Aucun événement pour le moment.</p>
     </section>

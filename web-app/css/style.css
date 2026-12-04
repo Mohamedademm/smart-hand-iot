@@ -656,3 +656,8 @@ legend { padding: 0; margin-bottom: 0.5rem; }
 }
 
 .calib-progress { width: 100%; height: 0.75rem; accent-color: var(--accent, #3b82f6); }
+
+.timeline-figure { margin: 0 0 1rem; display: grid; gap: 0.5rem; }
+.timeline { width: 100%; height: auto; max-height: 7rem; background: var(--sunken); border-radius: 0.5rem; }
+.timeline-grid { stroke: var(--line-strong); stroke-width: 0.5; stroke-dasharray: 2 3; }
+.timeline-path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }

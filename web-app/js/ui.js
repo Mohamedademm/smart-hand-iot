@@ -199,6 +199,10 @@ export function createUi(doc = document) {
       $('btn-broker-reset').hidden = !priv;
       if (priv) { $('broker-host').value = host ?? ''; $('broker-user').value = username ?? ''; }
     }),
+    setTimeline: safe((d, hasData) => {
+      $("timeline-path").setAttribute("d", d || "");
+      $("timeline-caption").textContent = hasData ? "Doigts confirmés (0 en bas, 5 en haut) sur 2 minutes." : "Doigts confirmés (0 en bas, 5 en haut) sur 2 minutes. Aucun geste pour le moment.";
+    }),
     clearError: safe(() => $('error-banner').replaceChildren()),
     getVideoElement: () => $('video'),
     getOverlayCanvas: () => $('overlay'),

@@ -8,6 +8,7 @@ import { GestureStabilizer } from './stabilizer.js';
 import { createMqttLink } from './mqtt.js';
 import { BAD_PAYLOADS } from './testPayloads.js';
 import { loadBroker, saveBroker, clearBroker, brokerConfig } from './brokerSettings.js';
+import { createTimeline, stepPath } from './timeline.js';
 import { createCalibrator, loadCalibration, saveCalibration, clearCalibration } from './calibration.js';
 
 const params = new URLSearchParams(location.search);
@@ -26,6 +27,8 @@ const detector = createHandDetector();
 const store = (() => { try { return window.localStorage; } catch { return null; } })();
 let thresholds = store ? loadCalibration(store) : null;
 const calibrator = createCalibrator();
+const timeline = createTimeline();
+const redrawTimeline = () => { const now = Date.now(); const pts = timeline.points(now); ui.setTimeline(stepPath(pts, now, timeline.windowMs), pts.length > 0); };
 let cameraActive = false;
 let debugOpen = false;
 let running = false;
@@ -123,6 +126,7 @@ function frame(gen) {
     const g = GESTURES[r.stableCount];
     ui.setGesture({ count: g.count, id: g.id, label: g.label, fingers: analysis.fingers });
     hist(g.label, 'gesture', g.count);
+    if (!calibrator.active) { timeline.record(g.count, Date.now()); redrawTimeline(); }
     if (link && !calibrator.active) link.publishGesture(g.count);
   } else if (analysis && r.stableCount === analysis.count) {
     const g = GESTURES[r.stableCount];
@@ -131,7 +135,7 @@ function frame(gen) {
   if (debugOpen) ui.setDebugMetrics(analysis?.metrics ?? null);
   frames += 1;
   const now = performance.now();
-  if (now - fpsT >= 1000) { ui.setFps((frames * 1000) / (now - fpsT)); frames = 0; fpsT = now; }
+  if (now - fpsT >= 1000) { ui.setFps((frames * 1000) / (now - fpsT)); redrawTimeline(); frames = 0; fpsT = now; }
 }
 function schedule(gen) { const f = () => frame(gen); if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(f); else requestAnimationFrame(f); }
 function startLoop() { if (running) return; running = true; loopGen += 1; stab.reset(); startRefresh(); schedule(loopGen); }

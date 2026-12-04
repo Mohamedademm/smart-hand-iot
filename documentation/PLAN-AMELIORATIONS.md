@@ -17,7 +17,7 @@ Passer de « fonctionne en simulation » à « fiable sur de vraies mains, utili
 | L6 | Aller-retour complet page → ESP32 → page dans une seule session (Wokwi visible) | L5 | `documentation/tests.md` | LED et OLED suivent chaque geste ; page affiche « ESP32 : en ligne » | À faire |
 | L7 | Démonstration filmée (GIF ou vidéo) page + Wokwi côte à côte | L3, L6 | `documentation/screenshots/`, `README.md` | Scénario du README §7 déroulé sans coupure | Script de tournage prêt ([SCRIPT-TOURNAGE.md](SCRIPT-TOURNAGE.md)) ; film en attente de L3/L6 |
 | L8 | Broker privé avec authentification et TLS (ESP32 port 8883) | accord de l'utilisateur (compte broker) | `config.js`, `sketch.ino`, `CONTRAT-MQTT.md` | Plus de broker public ; aucun secret dans le dépôt | **Code prêt** (choix : HiveMQ Cloud, identifiants saisis dans la page) ; reste à faire par l'utilisateur : créer le compte et le cluster, puis essai réel |
-| L9 | Gestes supplémentaires (pouce levé, victoire) et courbe d'historique | L3 | `gestureRecognition.js`, contrat, firmware | Contrat mis à jour des deux côtés ; tests de cohérence verts | Optionnel |
+| L9 | Gestes supplémentaires (pouce levé, victoire) et courbe d'historique | L3 | `gestureRecognition.js`, contrat, firmware | Contrat mis à jour des deux côtés ; tests de cohérence verts | **Partiel** : courbe d’historique faite (6 tests, `timeline.js`) ; gestes supplémentaires NON faits : ils changent le contrat et la table des LED, à décider après confirmation de la table actuelle |
 
 ## 3. Ordre
 L2 → (L3 ‖ L4 ‖ L5) → L6 → L7 ; L8 et L9 après décision. L3 est la plus utile : tant qu'elle n'est pas faite, la précision réelle est inconnue.
