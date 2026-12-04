@@ -1,0 +1,251 @@
+/*
+ * SMART-HAND-IOT — ESP32 (simulé sous Wokwi)
+ *
+ * Reçoit par MQTT le geste de la main (0 à 5 doigts) publié par l'application web,
+ * valide le message, commande 3 LED et publie son état.
+ * Contrat complet : documentation/CONTRAT-MQTT.md (sujets, JSON, codes de rejet, table LED).
+ *
+ * Câblage : LED1 verte GPIO25, LED2 jaune GPIO26, LED3 rouge GPIO27 (220 ohms chacune).
+ * Bibliothèques : PubSubClient, ArduinoJson (wokwi/libraries.txt).
+ */
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <ArduinoJson.h>
+
+// ---- Configuration (identique à web-app/js/config.js : voir CONTRAT-MQTT.md) -------------
+const char ROOM[] = "2f1bb9e723b02278";
+const char MQTT_HOST[] = "broker.hivemq.com";
+const uint16_t MQTT_PORT = 1883;
+const char WIFI_SSID[] = "Wokwi-GUEST";
+const char WIFI_PASSWORD[] = "";
+const int WIFI_CHANNEL = 6;
+
+const uint8_t LED_PINS[3] = {25, 26, 27};
+const char* const GESTURE_NAMES[6] = {"FIST","ONE_FINGER","TWO_FINGERS","THREE_FINGERS","FOUR_FINGERS","OPEN_HAND"};
+const uint8_t LED_MAP[6][3] = {{0,0,0},{1,0,0},{0,1,0},{0,0,1},{1,1,0},{1,1,1}};
+
+const size_t MAX_PAYLOAD = 256;                 // octets (contrat §5)
+const uint8_t MAX_MSG_PER_SECOND = 10;          // au-delà : rejet "rate"
+const unsigned long HEARTBEAT_MS = 15000;
+
+// ---- État ---------------------------------------------------------------------------
+WiFiClient net;
+PubSubClient mqtt(net);
+
+char topicGesture[48];
+char topicStatus[48];
+char clientId[40];
+
+uint8_t ledState[3] = {0, 0, 0};
+int lastFingers = -1;                           // -1 : aucune commande valide reçue
+long lastSeq = -1;                              // -1 : aucun seq reçu
+uint32_t rejectedCount = 0;
+
+unsigned long lastHeartbeat = 0;
+unsigned long lastReconnectTry = 0;
+unsigned long rateWindowStart = 0;
+uint8_t rateWindowCount = 0;
+uint8_t reconnectAttempt = 0;
+bool wifiWasUp = false;
+
+// ---- Écran OLED SSD1306 128x64 (facultatif : le programme fonctionne sans écran) -----------
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+bool oledOk = false;
+bool mqttOk = false;
+const char* const SHORT_NAMES[6] = {"POING","1 DOIGT","2 DOIGTS","3 DOIGTS","4 DOIGTS","OUVERTE"};
+
+// Main dessinée doigt par doigt : doigt levé = capsule pleine, doigt plié = contour sur la paume.
+void drawHand(int count) {
+  bool up[5] = {count == 5, count >= 1, count >= 2, count >= 3, count >= 4};
+  const int xs[4] = {16, 25, 34, 43};
+  const int tops[4] = {10, 4, 9, 17};
+  oled.fillRoundRect(14, 36, 38, 26, 8, SSD1306_WHITE);
+  for (int i = 0; i < 4; i++) {
+    if (up[i + 1]) oled.fillRoundRect(xs[i], tops[i], 8, 42 - tops[i], 3, SSD1306_WHITE);
+    else oled.drawRoundRect(xs[i], 27, 8, 12, 3, SSD1306_WHITE);
+  }
+  if (up[0]) oled.fillRoundRect(2, 24, 9, 24, 4, SSD1306_WHITE);
+  else oled.drawRoundRect(4, 38, 12, 9, 3, SSD1306_WHITE);
+}
+
+void drawScreen() {
+  if (!oledOk) return;
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  if (lastFingers >= 0) {
+    drawHand(lastFingers);
+    oled.setTextSize(5); oled.setCursor(88, 4); oled.print(lastFingers);
+    oled.setTextSize(1); oled.setCursor(66, 48); oled.print(SHORT_NAMES[lastFingers]);
+  } else {
+    oled.setTextSize(1); oled.setCursor(4, 20); oled.print("En attente");
+    oled.setCursor(4, 32); oled.print("d'un geste...");
+  }
+  oled.setTextSize(1); oled.setCursor(66, 57); oled.print(mqttOk ? "MQTT OK" : "MQTT ...");
+  oled.display();
+}
+
+// ---- Sorties --------------------------------------------------------------------------
+void applyLeds(int fingers) {
+  for (int i = 0; i < 3; i++) {
+    ledState[i] = LED_MAP[fingers][i];
+    digitalWrite(LED_PINS[i], ledState[i] ? HIGH : LOW);
+  }
+  drawScreen();
+}
+
+// ---- Statut (ESP32 -> web), retained -------------------------------------------------
+void publishStatus(const char* event, const char* reason = nullptr) {
+  if (!mqtt.connected()) return;
+  JsonDocument doc;
+  doc["state"] = "online";
+  doc["event"] = event;
+  if (lastFingers >= 0) {
+    doc["fingers"] = lastFingers;
+    doc["gesture"] = GESTURE_NAMES[lastFingers];
+  } else {
+    doc["fingers"] = nullptr;
+    doc["gesture"] = nullptr;
+  }
+  JsonArray leds = doc["leds"].to<JsonArray>();
+  for (int i = 0; i < 3; i++) leds.add(ledState[i]);
+  if (lastSeq >= 0) doc["ack"] = lastSeq; else doc["ack"] = nullptr;
+  doc["rejected"] = rejectedCount;
+  doc["rssi"] = WiFi.RSSI();
+  doc["uptime"] = millis() / 1000;
+  if (reason) doc["reason"] = reason;
+  char buf[256];
+  size_t n = serializeJson(doc, buf, sizeof(buf));
+  mqtt.publish(topicStatus, (const uint8_t*)buf, n, true);
+}
+
+void reject(const char* reason, unsigned int length) {
+  rejectedCount++;
+  Serial.printf("[REJECT] %s (%u octets)\n", reason, length);
+  publishStatus("rejected", reason);
+}
+
+// ---- Validation et application d'un message de geste (CONTRAT-MQTT.md §5) -------------
+void handleGesture(const uint8_t* payload, unsigned int length) {
+  unsigned long now = millis();
+  if (now - rateWindowStart >= 1000) { rateWindowStart = now; rateWindowCount = 0; }
+  if (rateWindowCount < 255) rateWindowCount++;   // saturé : pas de débordement de uint8_t
+  if (rateWindowCount > MAX_MSG_PER_SECOND) { reject("rate", length); return; }
+
+  if (length > MAX_PAYLOAD) { reject("too_big", length); return; }
+
+  JsonDocument doc;
+  if (deserializeJson(doc, payload, length)) { reject("bad_json", length); return; }
+  if (!doc.is<JsonObject>()) { reject("not_object", length); return; }
+
+  JsonVariant vf = doc["fingers"];
+  if (!vf.is<int>()) { reject("bad_fingers", length); return; }
+  int fingers = vf.as<int>();
+  if (fingers < 0 || fingers > 5) { reject("bad_fingers", length); return; }
+
+  JsonVariant vg = doc["gesture"];
+  if (!vg.is<const char*>()) { reject("bad_gesture", length); return; }
+  const char* gesture = vg.as<const char*>();
+  bool known = false;
+  for (int i = 0; i < 6; i++) if (strcmp(gesture, GESTURE_NAMES[i]) == 0) known = true;
+  if (!known) { reject("bad_gesture", length); return; }
+  if (strcmp(gesture, GESTURE_NAMES[fingers]) != 0) { reject("mismatch", length); return; }
+
+  JsonVariant vd = doc["detected"];
+  if (!vd.is<bool>() || !vd.as<bool>()) { reject("bad_detected", length); return; }
+
+  bool hasSeq = false;
+  for (JsonPair kv : doc.as<JsonObject>()) if (strcmp(kv.key().c_str(), "seq") == 0) hasSeq = true;
+  long seq = -1;
+  if (hasSeq) {
+    JsonVariant vs = doc["seq"];
+    if (!vs.is<int32_t>() || vs.as<long>() < 0) { reject("bad_seq", length); return; }
+    seq = vs.as<long>();
+  }
+
+  lastFingers = fingers;
+  if (hasSeq) lastSeq = seq;
+  applyLeds(fingers);
+  Serial.printf("[APPLY] fingers=%d gesture=%s leds=%d%d%d seq=%ld\n",
+                fingers, gesture, ledState[0], ledState[1], ledState[2], lastSeq);
+  publishStatus("applied");
+}
+
+void onMessage(char* topic, uint8_t* payload, unsigned int length) {
+  if (strcmp(topic, topicGesture) != 0) return;
+  Serial.print("[RX] ");
+  Serial.write(payload, length > 120 ? 120 : length);
+  Serial.println(length > 120 ? "..." : "");
+  handleGesture(payload, length);
+}
+
+// ---- Connexions ----------------------------------------------------------------------
+unsigned long reconnectDelayMs() {              // 2 s, 4 s, 8 s puis 10 s
+  unsigned long d = 2000UL << (reconnectAttempt > 2 ? 2 : reconnectAttempt);
+  return d > 10000UL ? 10000UL : d;
+}
+
+void connectMqtt() {
+  reconnectAttempt++;
+  Serial.printf("[MQTT] connexion a %s:%u (tentative %u)\n", MQTT_HOST, MQTT_PORT, reconnectAttempt);
+  if (mqtt.connect(clientId, nullptr, nullptr, topicStatus, 1, true, "{\"state\":\"offline\"}")) {
+    reconnectAttempt = 0;
+    Serial.println("[MQTT] connecte");
+    mqtt.subscribe(topicGesture);
+    lastHeartbeat = millis();
+    publishStatus("boot");
+  } else {
+    Serial.printf("[MQTT] echec rc=%d\n", mqtt.state());
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  oledOk = oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  drawScreen();
+  for (int i = 0; i < 3; i++) { pinMode(LED_PINS[i], OUTPUT); digitalWrite(LED_PINS[i], LOW); }
+
+  snprintf(topicGesture, sizeof(topicGesture), "smart-hand/%s/gesture", ROOM);
+  snprintf(topicStatus, sizeof(topicStatus), "smart-hand/%s/status", ROOM);
+  snprintf(clientId, sizeof(clientId), "shi-%.8s-%04x", ROOM, (unsigned)(esp_random() & 0xFFFF));
+  Serial.printf("[BOOT] SMART-HAND-IOT salle %s\n", ROOM);
+
+  mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  mqtt.setBufferSize(512);
+  mqtt.setKeepAlive(15);
+  mqtt.setCallback(onMessage);
+
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD, WIFI_CHANNEL);
+}
+
+void loop() {
+  unsigned long now = millis();
+  if (mqtt.connected() != mqttOk) { mqttOk = mqtt.connected(); drawScreen(); }
+
+  if (WiFi.status() != WL_CONNECTED) {
+    if (wifiWasUp) { Serial.println("[WIFI] perdu"); wifiWasUp = false; }
+    delay(50);
+    return;
+  }
+  if (!wifiWasUp) {
+    wifiWasUp = true;
+    Serial.printf("[WIFI] connecte, IP %s\n", WiFi.localIP().toString().c_str());
+  }
+
+  if (!mqtt.connected()) {
+    if (now - lastReconnectTry >= reconnectDelayMs()) {
+      lastReconnectTry = now;
+      connectMqtt();
+    }
+  } else {
+    mqtt.loop();
+    if (now - lastHeartbeat >= HEARTBEAT_MS) {
+      lastHeartbeat = now;
+      publishStatus("heartbeat");
+    }
+  }
+  delay(10);
+}

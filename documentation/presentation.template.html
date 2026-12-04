@@ -1,0 +1,240 @@
+<title>Smart Hand IoT</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Mise en page : fiche technique en une colonne de lecture, bandes pleine largeur séparées par des filets fins. Un seul accent (cobalt) ; le vert, le jaune et le rouge ne servent qu'aux LED et aux statuts. */
+:root {
+  --paper: #f1f4f7; --surface: #ffffff; --ink: #12202b; --muted: #53626e; --line: #d3dce3;
+  --accent: #1f4fd8; --accent-soft: #e3eaff;
+  --ok: #17703f; --ok-bg: #d9f1e2; --part: #8a5200; --part-bg: #fbe9c8; --no: #86292b; --no-bg: #f7dcdc;
+  --led1: #2fb462; --led2: #e8b923; --led3: #e0483e; --led-off: #c4cdd4;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e1821; --surface: #15222d; --ink: #e5ecf1; --muted: #9aaab6; --line: #27394a;
+    --accent: #8cabff; --accent-soft: #1b2b4d;
+    --ok: #74d9a0; --ok-bg: #163a28; --part: #f0c36a; --part-bg: #3d2d0e; --no: #f09a9c; --no-bg: #451d1f;
+    --led-off: #3a4a58; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0e1821; --surface: #15222d; --ink: #e5ecf1; --muted: #9aaab6; --line: #27394a;
+  --accent: #8cabff; --accent-soft: #1b2b4d;
+  --ok: #74d9a0; --ok-bg: #163a28; --part: #f0c36a; --part-bg: #3d2d0e; --no: #f09a9c; --no-bg: #451d1f;
+  --led-off: #3a4a58; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.6 var(--sans); }
+.wrap { max-width: 68rem; margin-inline: auto; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+section { padding-block: clamp(2rem, 5vw, 3.5rem); border-top: 1px solid var(--line); }
+h1, h2, h3 { text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2.4rem, 6vw, 4rem); font-weight: 700; letter-spacing: -0.03em; }
+h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 600; letter-spacing: -0.015em; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+code, .mono { font-family: var(--mono); font-size: 0.9em; }
+.label { font: 500 0.75rem/1.2 var(--mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.lead { font-size: 1.15rem; color: var(--muted); }
+
+header { padding-block: clamp(2rem, 6vw, 4rem) clamp(2rem, 5vw, 3rem); }
+.hero { display: grid; gap: 2rem 3rem; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; }
+.hero-text { display: grid; gap: 1.25rem; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; padding: 0; margin: 0.5rem 0 0; list-style: none; }
+.facts li { font: 500 0.85rem var(--mono); color: var(--muted); }
+.facts b { color: var(--ink); font-weight: 500; }
+figure { margin: 0; display: grid; gap: 0.5rem; }
+figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+figcaption { font-size: 0.85rem; color: var(--muted); }
+.shot-oled img { image-rendering: pixelated; }
+
+.chain { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-top: 1.5rem; padding: 0; list-style: none; counter-reset: s; }
+.chain li { position: relative; padding: 1rem 1rem 1rem 0; display: grid; gap: 0.35rem; align-content: start; }
+.chain li + li { padding-left: 1.25rem; border-left: 1px dashed var(--line); }
+.chain strong { font-weight: 600; }
+.chain .mono { color: var(--muted); font-size: 0.78rem; overflow-wrap: anywhere; }
+.chain .where { font: 500 0.7rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.note { margin-top: 1rem; color: var(--muted); font-size: 0.95rem; }
+
+.table-scroll { overflow-x: auto; margin-top: 1.25rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 34rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); background: transparent; }
+tr:last-child td { border-bottom: 0; }
+td.n { font: 600 1.25rem var(--sans); width: 4rem; }
+.leds { display: inline-flex; gap: 0.5rem; }
+.led { width: 1.05rem; height: 1.05rem; border-radius: 50%; border: 2px solid var(--led-off); background: transparent; }
+.led.on { border-color: transparent; }
+.led.l1.on { background: var(--led1); } .led.l2.on { background: var(--led2); } .led.l3.on { background: var(--led3); }
+
+.two { display: grid; gap: 1.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1.25rem; }
+pre { margin: 0; padding: 1rem 1.1rem; overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: 400 0.82rem/1.65 var(--mono); }
+pre .k { color: var(--accent); }
+.cap { margin-bottom: 0.5rem; }
+
+.proof { display: grid; gap: 0; margin-top: 1.25rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.25rem 1rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--line); align-items: baseline; }
+.row:last-child { border-bottom: 0; }
+.chip { justify-self: start; font: 600 0.72rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 0.2rem 0.55rem; border-radius: 4px; }
+.chip.ok { color: var(--ok); background: var(--ok-bg); }
+.chip.part { color: var(--part); background: var(--part-bg); }
+.chip.no { color: var(--no); background: var(--no-bg); }
+.row p b { font-weight: 600; }
+.row span.sub { color: var(--muted); }
+
+.shots { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr); margin-top: 1.25rem; align-items: start; }
+.shots .stack { display: grid; gap: 1.5rem; }
+
+ol.steps { margin: 1.25rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; counter-reset: st; }
+ol.steps li { counter-increment: st; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.75rem; }
+ol.steps li::before { content: counter(st); font: 500 0.9rem var(--mono); color: var(--accent); border: 1px solid var(--line); border-radius: 50%; width: 2rem; height: 2rem; display: grid; place-items: center; background: var(--surface); }
+ol.steps code { background: var(--accent-soft); padding: 0.1rem 0.4rem; border-radius: 3px; }
+ul.plain { margin: 1.25rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.5rem; max-width: 65ch; }
+footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+
+@media (max-width: 820px) {
+  .hero, .two, .shots { grid-template-columns: minmax(0, 1fr); }
+  .chain { grid-template-columns: minmax(0, 1fr); }
+  .chain li, .chain li + li { padding: 0.9rem 0 0.9rem 1rem; border-left: 2px solid var(--line); }
+  .row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<header>
+  <div class="wrap hero">
+    <div class="hero-text">
+      <span class="label">Projet IoT · caméra, MQTT, ESP32 simulé</span>
+      <h1>Smart Hand</h1>
+      <p class="lead">Montrez votre main à la caméra : l'application compte les doigts levés, dessine la main et commande trois LED et un écran sur un ESP32 simulé dans Wokwi.</p>
+      <ul class="facts">
+        <li><b>0 à 5</b> doigts</li>
+        <li><b>58</b> tests automatiques</li>
+        <li><b>14</b> messages invalides rejetés</li>
+        <li><b>0</b> image envoyée</li>
+      </ul>
+    </div>
+    <figure class="shot-oled">
+      <img src="{{img:wokwi-oled-2-doigts.png}}" alt="Simulation Wokwi : l'ESP32 et son écran OLED affichent une main à deux doigts levés, le chiffre 2, le texte 2 DOIGTS et MQTT OK.">
+      <figcaption>Capture réelle de la simulation : l'écran de l'ESP32 reçoit « deux doigts » par MQTT.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <span class="label">Chaîne du signal</span>
+    <h2>De la caméra aux LED en cinq étapes</h2>
+    <ol class="chain">
+      <li><span class="where">PC ou téléphone</span><strong>Caméra</strong><span class="mono">vidéo 640 × 480, reste dans le navigateur</span></li>
+      <li><span class="where">Navigateur</span><strong>MediaPipe</strong><span class="mono">21 points de la main, doigt ouvert ou plié</span></li>
+      <li><span class="where">Broker public</span><strong>MQTT</strong><span class="mono">smart-hand/&lt;salle&gt;/gesture</span></li>
+      <li><span class="where">Wokwi</span><strong>ESP32</strong><span class="mono">valide le JSON, 10 messages/s maximum</span></li>
+      <li><span class="where">Sorties</span><strong>3 LED + OLED</strong><span class="mono">GPIO 25 · 26 · 27, I²C 21 · 22</span></li>
+    </ol>
+    <p class="note">Wokwi ne reçoit pas la vidéo : la reconnaissance se fait dans le navigateur. Seul le nombre de doigts traverse le broker. L'ESP32 répond sur <code>smart-hand/&lt;salle&gt;/status</code> (en ligne, état des LED) et laisse un testament « offline ».</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="label">Geste et sorties</span>
+    <h2>Six gestes, une table de LED</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Doigts</th><th>Geste</th><th>Identifiant</th><th>LED 1 · 2 · 3</th></tr></thead>
+        <tbody>
+          <tr><td class="n">0</td><td>Main fermée</td><td class="mono">FIST</td><td><span class="leds" role="img" aria-label="Toutes les LED éteintes"><i class="led l1"></i><i class="led l2"></i><i class="led l3"></i></span></td></tr>
+          <tr><td class="n">1</td><td>Un doigt levé</td><td class="mono">ONE_FINGER</td><td><span class="leds" role="img" aria-label="LED 1 allumée"><i class="led l1 on"></i><i class="led l2"></i><i class="led l3"></i></span></td></tr>
+          <tr><td class="n">2</td><td>Deux doigts levés</td><td class="mono">TWO_FINGERS</td><td><span class="leds" role="img" aria-label="LED 2 allumée"><i class="led l1"></i><i class="led l2 on"></i><i class="led l3"></i></span></td></tr>
+          <tr><td class="n">3</td><td>Trois doigts levés</td><td class="mono">THREE_FINGERS</td><td><span class="leds" role="img" aria-label="LED 3 allumée"><i class="led l1"></i><i class="led l2"></i><i class="led l3 on"></i></span></td></tr>
+          <tr><td class="n">4</td><td>Quatre doigts levés</td><td class="mono">FOUR_FINGERS</td><td><span class="leds" role="img" aria-label="LED 1 et 2 allumées"><i class="led l1 on"></i><i class="led l2 on"></i><i class="led l3"></i></span></td></tr>
+          <tr><td class="n">5</td><td>Main ouverte</td><td class="mono">OPEN_HAND</td><td><span class="leds" role="img" aria-label="Les trois LED allumées"><i class="led l1 on"></i><i class="led l2 on"></i><i class="led l3 on"></i></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Table lue au pied de la lettre dans le cahier des charges : deux doigts allument la LED 2 seule. Elle tient en une ligne de code à changer si vous la voulez autrement. Sans main visible, rien n'est envoyé et les LED gardent leur dernier état.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="label">Messages MQTT</span>
+    <h2>Un JSON court dans chaque sens</h2>
+    <div class="two">
+      <div>
+        <p class="label cap">Page vers ESP32 · gesture</p>
+<pre>{
+  <span class="k">"fingers"</span>: 4,
+  <span class="k">"gesture"</span>: "FOUR_FINGERS",
+  <span class="k">"detected"</span>: true,
+  <span class="k">"seq"</span>: 42
+}</pre>
+      </div>
+      <div>
+        <p class="label cap">ESP32 vers page · status</p>
+<pre>{
+  <span class="k">"state"</span>: "online",
+  <span class="k">"event"</span>: "applied",
+  <span class="k">"leds"</span>: [1, 1, 0],
+  <span class="k">"ack"</span>: 42, <span class="k">"rejected"</span>: 0
+}</pre>
+      </div>
+    </div>
+    <p class="note">L'ESP32 refuse tout message mal formé (JSON cassé, 6 doigts, nom incohérent, plus de 256 octets…) et dit pourquoi : <code>bad_json</code>, <code>bad_fingers</code>, <code>mismatch</code>, <code>too_big</code>.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="label">État de validation</span>
+    <h2>Ce qui est prouvé, ce qui reste à voir</h2>
+    <div class="proof">
+      <div class="row"><span class="chip ok">Prouvé</span><p><b>Firmware en simulation.</b> <span class="sub">Les six gestes donnent la bonne table de LED ; les 14 messages invalides sont rejetés avec la raison exacte, LED inchangées ; le testament « offline » est publié.</span></p></div>
+      <div class="row"><span class="chip ok">Prouvé</span><p><b>Logique et messages.</b> <span class="sub">58 tests : 32 combinaisons de doigts, rotations, miroir gauche/droite, filtre temporel, reconnexion MQTT, caméra refusée.</span></p></div>
+      <div class="row"><span class="chip ok">Prouvé</span><p><b>Page web.</b> <span class="sub">MediaPipe se charge, la page publie sur le broker (vérifié par un écouteur indépendant), refus de caméra expliqué, aucun débordement à 375 px.</span></p></div>
+      <div class="row"><span class="chip part">Partiel</span><p><b>Chaîne complète en une séance.</b> <span class="sub">Chaque trajet est prouvé ; l'aller-retour page, ESP32, page demande l'onglet Wokwi visible pour tourner à vitesse normale.</span></p></div>
+      <div class="row"><span class="chip no">Non vérifié</span><p><b>Comptage sur une vraie main.</b> <span class="sub">La caméra est bloquée dans l'environnement de test. Les seuils sont des valeurs de départ, réglables avec le panneau de débogage.</span></p></div>
+      <div class="row"><span class="chip no">Non vérifié</span><p><b>Téléphone réel.</b> <span class="sub">Le navigateur du téléphone exige une page en HTTPS pour ouvrir la caméra.</span></p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="label">Captures</span>
+    <h2>L'interface web</h2>
+    <div class="shots">
+      <div class="stack">
+        <figure><img src="{{img:ui-un-doigt-esp32-en-ligne.jpg}}" alt="Interface Smart Hand : compteur à 1, main dessinée avec l'index levé, MQTT connecté, ESP32 en ligne, LED 1 allumée."><figcaption>Un doigt levé : le dessin suit les doigts, l'état de l'ESP32 et des LED revient par MQTT.</figcaption></figure>
+        <figure><img src="{{img:ui-main-fermee.jpg}}" alt="Interface Smart Hand : compteur à 0 et poing dessiné."><figcaption>Main fermée : zéro doigt, toutes les LED éteintes.</figcaption></figure>
+      </div>
+      <figure><img src="{{img:ui-mobile-375px.jpg}}" alt="Interface Smart Hand sur un écran de 375 pixels de large."><figcaption>375 px de large : une colonne, boutons tactiles larges.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <span class="label">Lancer le projet</span>
+    <h2>Trois commandes et un onglet Wokwi</h2>
+    <ol class="steps">
+      <li><p>Dans le dossier du projet, lancez <code>npm start</code> puis ouvrez <code>http://localhost:5173/</code>.</p></li>
+      <li><p>Ouvrez <code>wokwi.com/projects/new/esp32</code>, collez <code>sketch.ino</code>, <code>diagram.json</code> et <code>libraries.txt</code>, puis lancez la simulation en gardant l'onglet visible.</p></li>
+      <li><p>Dans la page, « Démarrer la caméra » : montrez une main, les LED et l'écran suivent. Sans caméra, utilisez le panneau « Test sans caméra ».</p></li>
+    </ol>
+    <ul class="plain">
+      <li>Le broker est public : n'y envoyez rien de sensible. La salle aléatoire isole votre démonstration.</li>
+      <li>Pour le téléphone : hébergement statique en HTTPS, ou téléphone utilisé comme webcam du PC.</li>
+      <li>Pistes suivantes : plusieurs mains, broker privé avec TLS, relais ou moteur à la place des LED.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Smart Hand Gesture Recognition – IoT · version 1.0 · MediaPipe 1.2.3, MQTT.js 5.16.1, ESP32 sous Wokwi · plan, contrat MQTT, tests et verdicts dans le dossier <code>documentation/</code>.</div>
+</footer>

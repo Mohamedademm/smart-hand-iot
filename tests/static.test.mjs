@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL(`../web-app/${p}`, import.meta.url), 'utf8');
+
+test('le squelette (canvas) est en miroir comme la vidéo (défaut B3 de Boss)', () => {
+  const css = read('css/style.css');
+  assert.match(css, /\.video-frame\.is-mirrored video,\s*\.video-frame\.is-mirrored canvas\s*\{\s*transform:\s*scaleX\(-1\)/);
+});
+
+test('la boucle de détection est protégée par un jeton de génération (défaut B1)', () => {
+  const app = read('js/app.js');
+  assert.match(app, /function frame\(gen\)\s*\{\s*if \(!running \|\| gen !== loopGen\) return;/);
+  assert.match(app, /loopGen \+= 1/);
+});
+
+test('aucune republication si aucune image récente (défaut B2)', () => {
+  const app = read('js/app.js');
+  assert.match(app, /performance\.now\(\) - lastFrameAt < 500/);
+});
+
+test('index.html : aucun style en ligne et CSP présente', () => {
+  const html = read('index.html');
+  assert.doesNotMatch(html, /\sstyle\s*=/i);
+  assert.match(html, /Content-Security-Policy/);
+});

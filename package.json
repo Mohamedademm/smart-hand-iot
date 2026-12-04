@@ -1,0 +1,14 @@
+{
+  "name": "smart-hand-iot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Smart Hand Gesture Recognition – IoT : application web (MediaPipe + MQTT) et ESP32 simulé sous Wokwi",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
