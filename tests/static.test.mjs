@@ -34,3 +34,12 @@ test('le calibrage est branché : seuils appliqués à l\'analyse, pas de public
   const html = read('index.html');
   for (const id of ['calib-panel', 'btn-calib-start', 'btn-calib-reset', 'calib-message', 'calib-progress']) assert.match(html, new RegExp(`id="${id}"`));
 });
+
+test('publication automatique : tests avant déploiement, déclenchée par web-app/, droits limités', () => {
+  const wf = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  assert.match(wf, /branches: \[main\]/);
+  assert.match(wf, /'web-app\/\*\*'/);
+  assert.match(wf, /permissions:\s*\n\s*contents: write/);
+  assert.ok(wf.indexOf('npm test') < wf.indexOf('git push'));
+  assert.doesNotMatch(wf, /pull_request_target/);
+});
