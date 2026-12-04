@@ -76,3 +76,7 @@ Pas de Python (raccourci du Microsoft Store seulement) ; Node 24 disponible ; ce
 ## Erreurs rouges attendues dans la console (MediaPipe)
 
 `Connecting to 'https://odml.pa.googleapis.com/v1/log' violates the following Content Security Policy directive` : MediaPipe tente d'envoyer des journaux d'usage à Google. La CSP (`connect-src`) le bloque volontairement : la détection fonctionne (« Graph successfully started running ») et rien ne part chez Google. Ne pas ajouter ce domaine à la CSP. Les avertissements `OpenGL error checking is disabled` et `NORM_RECT without IMAGE_DIMENSIONS` viennent de la bibliothèque et sont sans effet.
+
+## Bibliothèques Wokwi épinglées (2026-12-04)
+
+ArduinoJson 7.4.3, PubSubClient 2.8.0, Adafruit SSD1306 2.5.18, Adafruit GFX Library 1.12.6 (la 2.0.0, sortie récemment, n'est pas utilisée : changement de version majeure non testé). Le croquis complet compile et démarre avec ces versions sur wokwi.com (compilation gratuite, ~35 s). Wokwi ne fixe pas les dépendances indirectes (Adafruit BusIO).
