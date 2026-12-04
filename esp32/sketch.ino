@@ -11,11 +11,17 @@
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
+#include <WiFiClientSecure.h>
 
 // ---- Configuration (identique à web-app/js/config.js : voir CONTRAT-MQTT.md) -------------
 const char ROOM[] = "2f1bb9e723b02278";
 const char MQTT_HOST[] = "broker.hivemq.com";
-const uint16_t MQTT_PORT = 1883;
+const uint16_t MQTT_PORT = 1883;               // 8883 = TLS (broker privé)
+// Broker privé (HiveMQ Cloud) : renseigner ces 4 valeurs DANS WOKWI uniquement, ne jamais les enregistrer dans le dépôt.
+// Hôte du cluster (….hivemq.cloud), port 8883, identifiant et mot de passe du compte « esp32 ».
+// Laisser MQTT_USER vide pour le broker public (connexion sans authentification).
+const char MQTT_USER[] = "";
+const char MQTT_PASSWORD[] = "";
 const char WIFI_SSID[] = "Wokwi-GUEST";
 const char WIFI_PASSWORD[] = "";
 const int WIFI_CHANNEL = 6;
@@ -29,8 +35,9 @@ const uint8_t MAX_MSG_PER_SECOND = 10;          // au-delà : rejet "rate"
 const unsigned long HEARTBEAT_MS = 15000;
 
 // ---- État ---------------------------------------------------------------------------
-WiFiClient net;
-PubSubClient mqtt(net);
+WiFiClient netPlain;
+WiFiClientSecure netTls;                        // TLS chiffré, certificat du serveur non vérifié (setInsecure)
+PubSubClient mqtt;
 
 char topicGesture[48];
 char topicStatus[48];
@@ -190,7 +197,10 @@ unsigned long reconnectDelayMs() {              // 2 s, 4 s, 8 s puis 10 s
 void connectMqtt() {
   reconnectAttempt++;
   Serial.printf("[MQTT] connexion a %s:%u (tentative %u)\n", MQTT_HOST, MQTT_PORT, reconnectAttempt);
-  if (mqtt.connect(clientId, nullptr, nullptr, topicStatus, 1, true, "{\"state\":\"offline\"}")) {
+  const bool ok = MQTT_USER[0]
+    ? mqtt.connect(clientId, MQTT_USER, MQTT_PASSWORD, topicStatus, 1, true, "{\"state\":\"offline\"}")
+    : mqtt.connect(clientId, nullptr, nullptr, topicStatus, 1, true, "{\"state\":\"offline\"}");
+  if (ok) {
     reconnectAttempt = 0;
     Serial.println("[MQTT] connecte");
     mqtt.subscribe(topicGesture);
@@ -212,6 +222,7 @@ void setup() {
   snprintf(clientId, sizeof(clientId), "shi-%.8s-%04x", ROOM, (unsigned)(esp_random() & 0xFFFF));
   Serial.printf("[BOOT] SMART-HAND-IOT salle %s\n", ROOM);
 
+  if (MQTT_PORT == 8883) { netTls.setInsecure(); mqtt.setClient(netTls); } else mqtt.setClient(netPlain);
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setBufferSize(512);
   mqtt.setKeepAlive(15);

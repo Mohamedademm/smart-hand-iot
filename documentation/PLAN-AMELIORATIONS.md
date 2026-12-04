@@ -16,7 +16,7 @@ Passer de « fonctionne en simulation » à « fiable sur de vraies mains, utili
 | L5 | Épinglage des bibliothèques Wokwi (ArduinoJson, PubSubClient, Adafruit) et recompilation du firmware | – | `wokwi/libraries.txt`, `esp32/sketch.ino` | Compilation OK, 6 gestes + 14 messages invalides rejoués | **Partiel** : versions épinglées, compilation et démarrage prouvés (2026-12-04) ; rejeu des 6 gestes et 14 messages invalides NON fait (simulation à 3 % tant que la fenêtre Claude n'est pas visible) |
 | L6 | Aller-retour complet page → ESP32 → page dans une seule session (Wokwi visible) | L5 | `documentation/tests.md` | LED et OLED suivent chaque geste ; page affiche « ESP32 : en ligne » | À faire |
 | L7 | Démonstration filmée (GIF ou vidéo) page + Wokwi côte à côte | L3, L6 | `documentation/screenshots/`, `README.md` | Scénario du README §7 déroulé sans coupure | Script de tournage prêt ([SCRIPT-TOURNAGE.md](SCRIPT-TOURNAGE.md)) ; film en attente de L3/L6 |
-| L8 | Broker privé avec authentification et TLS (ESP32 port 8883) | accord de l'utilisateur (compte broker) | `config.js`, `sketch.ino`, `CONTRAT-MQTT.md` | Plus de broker public ; aucun secret dans le dépôt | À décider |
+| L8 | Broker privé avec authentification et TLS (ESP32 port 8883) | accord de l'utilisateur (compte broker) | `config.js`, `sketch.ino`, `CONTRAT-MQTT.md` | Plus de broker public ; aucun secret dans le dépôt | **Code prêt** (choix : HiveMQ Cloud, identifiants saisis dans la page) ; reste à faire par l'utilisateur : créer le compte et le cluster, puis essai réel |
 | L9 | Gestes supplémentaires (pouce levé, victoire) et courbe d'historique | L3 | `gestureRecognition.js`, contrat, firmware | Contrat mis à jour des deux côtés ; tests de cohérence verts | Optionnel |
 
 ## 3. Ordre

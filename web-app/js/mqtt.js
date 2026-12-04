@@ -3,7 +3,7 @@ import { CONFIG, topicsFor } from './config.js';
 import { buildGestureMessage, parseStatusMessage } from './messages.js';
 
 export function createMqttLink({
-  mqtt, url = CONFIG.broker.wsUrl, room = CONFIG.room, clientId, config = CONFIG.mqtt,
+  mqtt, url = CONFIG.broker.wsUrl, username, password, room = CONFIG.room, clientId, config = CONFIG.mqtt,
   onState = () => {}, onStatus = () => {}, onLog = () => {},
   setTimer = (f, ms) => setTimeout(f, ms), clearTimer = (t) => clearTimeout(t),
 } = {}) {
@@ -39,6 +39,7 @@ export function createMqttLink({
       client = mqtt.connect(url, {
         clientId: id, keepalive: config.keepaliveS, connectTimeout: config.connectTimeoutMs,
         clean: true, queueQoSZero: false, reconnectPeriod: 0, resubscribe: true,
+        ...(username ? { username, password } : {}),
       });
     } catch (e) { onLog(`connect: ${e.message}`); scheduleRetry('erreur de connexion'); return; }
     client.on('connect', () => {

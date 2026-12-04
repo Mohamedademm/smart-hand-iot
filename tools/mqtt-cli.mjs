@@ -6,7 +6,9 @@
 //   node tools/mqtt-cli.mjs sub <topic> [--count N] [--timeout S]  écoute un sujet
 //   node tools/mqtt-cli.mjs status [--room R] [--count N] [--timeout S]  écoute le sujet d'état de la salle
 // Options communes : --host broker.hivemq.com --port 1883
+// Broker privé : --host <cluster>.hivemq.cloud --tls --user <identifiant>, mot de passe dans la variable SMART_HAND_MQTT_PASS (jamais en argument).
 import net from 'node:net';
+import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_ROOM, DEFAULT_HOST, DEFAULT_TCP_PORT, GESTURES, topicsFor } from './common.mjs';
 
@@ -40,8 +42,8 @@ function readPacket(buf) {
   return { first: buf[0], body: buf.subarray(i, i + len), size: i + len };
 }
 
-function open({ host, port }) {
-  const sock = net.connect({ host, port });
+function open({ host, port, tls: useTls }) {
+  const sock = useTls ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
   const listeners = [];
   let buf = Buffer.alloc(0);
   sock.on('data', (d) => {
@@ -66,7 +68,10 @@ function open({ host, port }) {
 async function connect(opts) {
   const c = open(opts);
   const clientId = 'shi-cli-' + Math.random().toString(16).slice(2, 8);
-  c.send(packet(0x10, Buffer.concat([str('MQTT'), Buffer.from([4, 2, 0, 60]), str(clientId)])));
+  const { user, pass } = opts;
+  const flags = 2 | (user ? 0x80 : 0) | (user && pass ? 0x40 : 0);
+  const auth = user ? Buffer.concat([str(user), ...(pass ? [str(pass)] : [])]) : Buffer.alloc(0);
+  c.send(packet(0x10, Buffer.concat([str('MQTT'), Buffer.from([4, flags, 0, 60]), str(clientId), auth])));
   const ack = await c.waitFor((p) => p.first === 0x20, 10000, 'CONNACK');
   if (ack.body[1] !== 0) throw new Error(`connexion refusée (code ${ack.body[1]})`);
   return c;
@@ -74,16 +79,16 @@ async function connect(opts) {
 
 const publish = (topic, payload, retain) => packet(0x30 | (retain ? 1 : 0), Buffer.concat([str(topic), Buffer.from(payload, 'utf8')]));
 
-export async function pub({ host, port, topic, payload, retain = false }) {
-  const c = await connect({ host, port });
+export async function pub({ host, port, topic, payload, retain = false, tls: useTls, user, pass }) {
+  const c = await connect({ host, port, tls: useTls, user, pass });
   c.send(publish(topic, payload, retain));
   await new Promise((r) => setTimeout(r, 200));
   c.close();
   console.log(`PUBLIÉ ${topic} = ${payload.length > 120 ? payload.slice(0, 117) + '…' : payload}${retain ? ' (retain)' : ''}`);
 }
 
-export async function sub({ host, port, topic, count = Infinity, timeoutS = 60 }) {
-  const c = await connect({ host, port });
+export async function sub({ host, port, topic, count = Infinity, timeoutS = 60, tls: useTls, user, pass }) {
+  const c = await connect({ host, port, tls: useTls, user, pass });
   c.send(packet(0x82, Buffer.concat([Buffer.from([0, 1]), str(topic), Buffer.from([0])])));
   await c.waitFor((p) => p.first === 0x90, 10000, 'SUBACK');
   console.log(`ABONNÉ ${topic} (délai ${timeoutS} s, ${count === Infinity ? 'sans limite' : count + ' message(s)'})`);
@@ -113,7 +118,9 @@ async function main(argv) {
   for (let i = 0; i < rest.length; i++) {
     if (rest[i].startsWith('--')) { const k = rest[i].slice(2); const v = rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[++i] : true; flags[k] = v; } else pos.push(rest[i]);
   }
-  const common = { host: flags.host || DEFAULT_HOST, port: Number(flags.port || DEFAULT_TCP_PORT) };
+  // Broker privé : --tls --user <identifiant> ; le mot de passe se passe par la variable SMART_HAND_MQTT_PASS (jamais en argument).
+  const useTls = !!flags.tls;
+  const common = { host: flags.host || DEFAULT_HOST, port: Number(flags.port || (useTls ? 8883 : DEFAULT_TCP_PORT)), tls: useTls, user: typeof flags.user === 'string' ? flags.user : undefined, pass: process.env.SMART_HAND_MQTT_PASS };
   const topics = topicsFor(flags.room || DEFAULT_ROOM);
   if (cmd === 'gesture') {
     const n = Number(pos[0]);

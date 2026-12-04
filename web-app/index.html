@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084 wss://*.hivemq.cloud:8884; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#eef2f7" media="(prefers-color-scheme: light)">
@@ -126,7 +126,7 @@
           </p>
           <p id="mqtt-detail" class="iot-detail">Appuyez sur «&nbsp;Se connecter&nbsp;» pour publier les gestes.</p>
           <p id="mqtt-message" class="iot-detail" hidden></p>
-          <p class="iot-note">Broker public <span id="broker-name" translate="no">broker.hivemq.com</span> : seul le nombre de doigts y est publié.</p>
+          <p class="iot-note">Broker <span id="broker-kind">public</span> <span id="broker-name" translate="no">broker.hivemq.com</span> : seul le nombre de doigts y est publié.</p>
           <div class="actions">
             <button id="btn-mqtt" class="btn" type="button">Se connecter</button>
             <button id="btn-mqtt-retry" class="btn btn-primary" type="button" hidden>Réessayer</button>
@@ -187,6 +187,26 @@
                 <button class="btn" type="submit">Changer de salle</button>
               </div>
               <p id="room-error" class="field-error" role="alert"></p>
+            </div>
+          </form>
+          <form id="broker-form" novalidate>
+            <p class="note">Broker privé (HiveMQ Cloud, avec mot de passe et TLS) : l’hôte et l’identifiant restent dans ce navigateur, le mot de passe seulement jusqu’à la fermeture de l’onglet. Rien n’est écrit dans le dépôt.</p>
+            <div class="field">
+              <label for="broker-host">Hôte du cluster (….hivemq.cloud)</label>
+              <input id="broker-host" name="broker-host" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="abc123.s1.eu.hivemq.cloud" aria-describedby="broker-error">
+            </div>
+            <div class="field">
+              <label for="broker-user">Identifiant</label>
+              <input id="broker-user" name="broker-user" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64">
+            </div>
+            <div class="field">
+              <label for="broker-pass">Mot de passe</label>
+              <input id="broker-pass" name="broker-pass" type="password" autocomplete="off" maxlength="128">
+              <p id="broker-error" class="field-error" role="alert"></p>
+            </div>
+            <div class="actions">
+              <button class="btn btn-primary" type="submit">Utiliser ce broker</button>
+              <button id="btn-broker-reset" class="btn" type="button" hidden>Revenir au broker public</button>
             </div>
           </form>
         </div>

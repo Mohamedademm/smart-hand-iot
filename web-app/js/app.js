@@ -7,12 +7,17 @@ import { analyzeHand, toIsotropic } from './gestureRecognition.js';
 import { GestureStabilizer } from './stabilizer.js';
 import { createMqttLink } from './mqtt.js';
 import { BAD_PAYLOADS } from './testPayloads.js';
+import { loadBroker, saveBroker, clearBroker, brokerConfig } from './brokerSettings.js';
 import { createCalibrator, loadCalibration, saveCalibration, clearCalibration } from './calibration.js';
 
 const params = new URLSearchParams(location.search);
 const room = CONFIG.roomPattern.test(params.get('room') ?? '') ? params.get('room') : CONFIG.room;
 const debug = params.has('debug');
 const topics = topicsFor(room);
+const sessionStore = (() => { try { return window.sessionStorage; } catch { return null; } })();
+const localStore = (() => { try { return window.localStorage; } catch { return null; } })();
+const savedBroker = localStore && sessionStore ? loadBroker(localStore, sessionStore) : null;
+const broker = savedBroker ? brokerConfig(savedBroker) : { name: CONFIG.broker.name, wsUrl: CONFIG.broker.wsUrl, private: false };
 
 const ui = createUi(document);
 const video = ui.getVideoElement();
@@ -31,7 +36,8 @@ let fpsT = performance.now();
 let refreshTimer = null;
 let lastApplied = '';
 
-ui.setConfig({ room, broker: CONFIG.broker.name, topicGesture: topics.gesture, topicStatus: topics.status });
+ui.setBroker({ private: broker.private, host: savedBroker?.host, username: savedBroker?.username });
+ui.setConfig({ room, broker: broker.name, topicGesture: topics.gesture, topicStatus: topics.status });
 ui.setGesture(null);
 ui.setDetection({ handPresent: false });
 ui.setDevice({ state: 'unknown' });
@@ -43,7 +49,7 @@ ui.setCamera({ state: 'idle' });
 const hist = (label, kind = 'info', count) => ui.addHistory({ time: new Date(), label, kind, count });
 const link = window.mqtt
   ? createMqttLink({
-    mqtt: window.mqtt, room,
+    mqtt: window.mqtt, room, url: broker.wsUrl, username: broker.username, password: broker.password,
     onState: (s) => { ui.setMqtt(s); if (s.state === 'connected') { hist('MQTT connecté'); publishCurrent(); } else if (s.state === 'failed') hist('MQTT : connexion impossible', 'error'); },
     onStatus: onDeviceStatus,
     onLog: (m) => { if (debug) console.debug('[mqtt]', m); },
@@ -163,6 +169,8 @@ ui.on('calib:reset', () => {
   thresholds = null; if (store) clearCalibration(store); stab.reset(); hist('Réglages par défaut rétablis');
   ui.setCalibration({ message: describeCalibration(), saved: false });
 });
+ui.on('broker:save', (v) => { if (localStore && sessionStore && saveBroker(localStore, sessionStore, v)) location.reload(); else ui.showError('Le navigateur refuse d’enregistrer les réglages du broker (stockage bloqué).'); });
+ui.on('broker:reset', () => { if (localStore && sessionStore) clearBroker(localStore, sessionStore); location.reload(); });
 ui.on('mqtt:toggle', () => { if (!link) return; if (['connecting', 'connected', 'reconnecting'].includes(link.state)) { link.disconnect(); hist('MQTT coupé'); } else link.connect(); });
 ui.on('mqtt:retry', () => link?.retry());
 ui.on('room:change', ({ room: r }) => { location.search = `?room=${r}${debug ? '&debug=1' : ''}`; });

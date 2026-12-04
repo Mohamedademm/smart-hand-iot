@@ -12,7 +12,7 @@ Version 1.0 · 2026-11-29 · **Source de vérité commune** à l'application web
 - Broker **public** HiveMQ : gratuit, sans compte ni mot de passe. Il ne convient qu'à une démonstration : aucune donnée sensible n'y transite (seulement un nombre de doigts), la vidéo ne quitte jamais le navigateur.
 - Alternative documentée (à changer **des deux côtés**) : `broker.emqx.io` (WSS 8084 `/mqtt`, TCP 1883).
 - Wokwi : Wi-Fi `Wokwi-GUEST` (ouvert, canal 6), passerelle publique (connexions sortantes seulement).
-- TLS côté ESP32 (port 8883) : hors MVP, listé comme amélioration.
+- Broker privé facultatif (HiveMQ Cloud) : WSS 8884 côté page, TLS 8883 côté ESP32, identifiant et mot de passe saisis hors dépôt (README, « Broker privé »). Le contrat des sujets et des messages ne change pas. Certificat serveur non vérifié côté ESP32 (`setInsecure`).
 
 ## 2. Salle et sujets
 

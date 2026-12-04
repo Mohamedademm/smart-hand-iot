@@ -2,6 +2,7 @@
 import { createHandGraphic } from './handGraphic.js';
 import { CONFIG } from './config.js';
 import { EXPECTED_REASON } from './testPayloads.js';
+import { validateBroker } from './brokerSettings.js';
 
 const ICON = { ok: 'i-check', warn: 'i-warn', error: 'i-error', info: 'i-info', busy: 'i-busy', idle: 'i-idle' };
 const CAMERA = {
@@ -193,6 +194,11 @@ export function createUi(doc = document) {
       if (canStart != null || active != null) { $('btn-calib-start').disabled = !!active || canStart === false; $('btn-calib-start').textContent = active ? 'Calibrage en cours…' : 'Calibrer'; }
       if (saved != null) $('btn-calib-reset').hidden = !saved;
     }),
+    setBroker: safe(({ private: priv, host, username } = {}) => {
+      $('broker-kind').textContent = priv ? 'privé' : 'public';
+      $('btn-broker-reset').hidden = !priv;
+      if (priv) { $('broker-host').value = host ?? ''; $('broker-user').value = username ?? ''; }
+    }),
     clearError: safe(() => $('error-banner').replaceChildren()),
     getVideoElement: () => $('video'),
     getOverlayCanvas: () => $('overlay'),
@@ -224,6 +230,13 @@ export function createUi(doc = document) {
   $('btn-invalid').addEventListener('click', () => emit('test:invalid', { name: sel.value }));
   $('btn-calib-start').addEventListener('click', () => emit('calib:start'));
   $('btn-calib-reset').addEventListener('click', () => emit('calib:reset'));
+  $('broker-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = validateBroker({ host: $('broker-host').value, username: $('broker-user').value, password: $('broker-pass').value });
+    if (!v.ok) { $('broker-error').textContent = v.error; return; }
+    $('broker-error').textContent = ''; $('broker-pass').value = ''; emit('broker:save', v.value);
+  });
+  $('btn-broker-reset').addEventListener('click', () => emit('broker:reset'));
   $('debug-panel').addEventListener('toggle', () => emit('debug:toggle', { open: $('debug-panel').open }));
 
   overall();

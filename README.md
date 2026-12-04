@@ -62,6 +62,17 @@ Les messages passent par un broker **public** (`broker.hivemq.com`) : n'y envoye
 
 Nouvelle salle : `node -e "console.log(require('crypto').randomBytes(8).toString('hex'))"`, puis la reporter aux trois endroits ci-dessus (la page accepte aussi `?room=<salle>`).
 
+### Broker privé (facultatif, recommandé hors démonstration)
+
+Le broker public n'a ni mot de passe ni chiffrement de bout en bout. Pour un broker privé gratuit :
+1. Créez vous-même un compte sur HiveMQ Cloud et un cluster gratuit ; notez l'hôte (…hivemq.cloud).
+2. Dans le cluster, `Access Management` : créez deux identifiants avec le droit « Publish and Subscribe » : `web` (pour la page) et `esp32` (pour Wokwi).
+3. Page : « Salle et sujets MQTT » → « Broker privé » : hôte, identifiant `web`, mot de passe, « Utiliser ce broker ». Hôte et identifiant restent dans votre navigateur, le mot de passe jusqu'à la fermeture de l'onglet.
+4. Wokwi : dans `sketch.ino`, mettez `MQTT_HOST` = votre hôte, `MQTT_PORT` = 8883, `MQTT_USER` = `esp32`, `MQTT_PASSWORD` = son mot de passe. **N'enregistrez jamais ces valeurs dans le dépôt.**
+5. Outil en ligne de commande : `$env:SMART_HAND_MQTT_PASS='...'; node tools/mqtt-cli.mjs gesture 3 --host <hôte> --tls --user web`.
+
+Limite connue : l'ESP32 chiffre la liaison (TLS) mais ne vérifie pas le certificat du serveur (`setInsecure`) ; la page, elle, vérifie le certificat via le navigateur.
+
 ## 4. Outils de test sans caméra
 
 ```powershell
