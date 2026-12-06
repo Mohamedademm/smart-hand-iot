@@ -103,6 +103,29 @@ footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var
   .row { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+.demo { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.5rem; align-items: center; margin-top: 1.5rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.demo-hand svg { width: 100%; max-width: 11rem; height: auto; display: block; margin-inline: auto; }
+.demo-hand .f { fill: var(--ink); stroke: var(--ink); stroke-width: 2; transition: fill 0.25s; }
+.demo-hand .f.down { fill: var(--surface); }
+.demo-hand .palm { fill: var(--ink); }
+.demo-flow { display: grid; gap: 0.6rem; justify-items: center; text-align: center; }
+.demo-flow code { display: block; max-width: 100%; padding: 0.55rem 0.7rem; background: var(--accent-soft); border-radius: 4px; overflow-wrap: anywhere; font-size: 0.8rem; }
+.demo-flow .arrow { color: var(--accent); font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.demo-board { display: grid; gap: 1rem; justify-items: center; }
+.demo-board .leds { gap: 0.9rem; }
+.demo-board .led { width: 1.9rem; height: 1.9rem; transition: background-color 0.25s, border-color 0.25s; }
+.oled { width: 100%; max-width: 12rem; aspect-ratio: 2 / 1; display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: 0.5rem 0.75rem; background: #05090d; color: #e9f2f7; border-radius: 4px; border: 3px solid #26343f; font-family: var(--mono); }
+.oled b { font-size: 2.6rem; line-height: 1; font-weight: 500; text-align: center; }
+.oled span { font-size: 0.72rem; line-height: 1.4; }
+.demo-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; align-items: center; }
+.demo-controls button { font: 500 0.9rem var(--mono); min-width: 2.5rem; padding: 0.45rem 0.8rem; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.demo-controls button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.demo-controls button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.demo-controls .sep { flex: 1 1 1rem; }
+.demo-note { margin-top: 0.75rem; color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 820px) { .demo { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .demo-hand .f, .demo-board .led { transition: none; } }
 </style>
 
 <header>
@@ -113,7 +136,7 @@ footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var
       <p class="lead">Montrez votre main à la caméra : l'application compte les doigts levés, dessine la main et commande trois LED et un écran sur un ESP32 simulé dans Wokwi.</p>
       <ul class="facts">
         <li><b>0 à 5</b> doigts</li>
-        <li><b>58</b> tests automatiques</li>
+        <li><b>94</b> tests automatiques</li>
         <li><b>14</b> messages invalides rejetés</li>
         <li><b>0</b> image envoyée</li>
       </ul>
@@ -189,13 +212,54 @@ footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var
   </div>
 </section>
 
+<section id="demo">
+  <div class="wrap">
+    <span class="label">Illustration</span>
+    <h2>Un geste, du doigt à la LED</h2>
+    <p class="lead">Animation construite à partir de la table ci-dessus : ce n'est pas un enregistrement de la simulation.</p>
+    <div class="demo" role="group" aria-label="Animation illustrative : la main, le message MQTT, puis les LED et l'écran de l'ESP32">
+      <div class="demo-hand">
+        <svg viewBox="0 0 120 140" role="img" aria-labelledby="demo-hand-title">
+          <title id="demo-hand-title">Main dessinée avec le nombre de doigts levés</title>
+          <rect class="palm" x="26" y="72" width="68" height="56" rx="14"/>
+          <rect id="f-thumb" class="f down" x="2" y="84" width="16" height="30" rx="8"/>
+          <rect id="f-index" class="f down" x="30" y="60" width="14" height="22" rx="7"/>
+          <rect id="f-middle" class="f down" x="48" y="60" width="14" height="22" rx="7"/>
+          <rect id="f-ring" class="f down" x="66" y="60" width="14" height="22" rx="7"/>
+          <rect id="f-pinky" class="f down" x="84" y="60" width="14" height="22" rx="7"/>
+        </svg>
+      </div>
+      <div class="demo-flow">
+        <span class="arrow">navigateur → MQTT → ESP32</span>
+        <code id="demo-json">{"fingers":0,"gesture":"FIST","detected":true}</code>
+        <span class="arrow">↓ validé puis appliqué</span>
+      </div>
+      <div class="demo-board">
+        <span class="leds" id="demo-leds" role="img" aria-label="Toutes les LED éteintes"><i class="led l1"></i><i class="led l2"></i><i class="led l3"></i></span>
+        <div class="oled" aria-hidden="true"><b id="demo-oled-n">0</b><span id="demo-oled-t">POING<br>MQTT OK</span></div>
+      </div>
+    </div>
+    <div class="demo-controls" role="group" aria-label="Choisir le geste montré">
+      <button type="button" id="demo-play" aria-pressed="true">Lecture</button>
+      <span class="sep"></span>
+      <button type="button" data-n="0" aria-pressed="false">0</button>
+      <button type="button" data-n="1" aria-pressed="false">1</button>
+      <button type="button" data-n="2" aria-pressed="false">2</button>
+      <button type="button" data-n="3" aria-pressed="false">3</button>
+      <button type="button" data-n="4" aria-pressed="false">4</button>
+      <button type="button" data-n="5" aria-pressed="false">5</button>
+    </div>
+    <p class="demo-note" id="demo-live" role="status" aria-live="polite">Geste : poing (0 doigt).</p>
+  </div>
+</section>
+
 <section>
   <div class="wrap">
     <span class="label">État de validation</span>
     <h2>Ce qui est prouvé, ce qui reste à voir</h2>
     <div class="proof">
       <div class="row"><span class="chip ok">Prouvé</span><p><b>Firmware en simulation.</b> <span class="sub">Les six gestes donnent la bonne table de LED ; les 14 messages invalides sont rejetés avec la raison exacte, LED inchangées ; le testament « offline » est publié.</span></p></div>
-      <div class="row"><span class="chip ok">Prouvé</span><p><b>Logique et messages.</b> <span class="sub">58 tests : 32 combinaisons de doigts, rotations, miroir gauche/droite, filtre temporel, reconnexion MQTT, caméra refusée.</span></p></div>
+      <div class="row"><span class="chip ok">Prouvé</span><p><b>Logique et messages.</b> <span class="sub">94 tests : 32 combinaisons de doigts, rotations, miroir gauche/droite, filtre temporel, reconnexion MQTT, caméra refusée.</span></p></div>
       <div class="row"><span class="chip ok">Prouvé</span><p><b>Page web.</b> <span class="sub">MediaPipe se charge, la page publie sur le broker (vérifié par un écouteur indépendant), refus de caméra expliqué, aucun débordement à 375 px.</span></p></div>
       <div class="row"><span class="chip part">Partiel</span><p><b>Chaîne complète en une séance.</b> <span class="sub">Chaque trajet est prouvé ; l'aller-retour page, ESP32, page demande l'onglet Wokwi visible pour tourner à vitesse normale.</span></p></div>
       <div class="row"><span class="chip no">Non vérifié</span><p><b>Comptage sur une vraie main.</b> <span class="sub">La caméra est bloquée dans l'environnement de test. Les seuils sont des valeurs de départ, réglables avec le panneau de débogage.</span></p></div>
@@ -234,6 +298,53 @@ footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var
     </ul>
   </div>
 </section>
+
+
+<script>
+(function () {
+  var G = [
+    { id: 'FIST', short: 'POING', name: 'poing', leds: [0, 0, 0] },
+    { id: 'ONE_FINGER', short: '1 DOIGT', name: 'un doigt levé', leds: [1, 0, 0] },
+    { id: 'TWO_FINGERS', short: '2 DOIGTS', name: 'deux doigts levés', leds: [0, 1, 0] },
+    { id: 'THREE_FINGERS', short: '3 DOIGTS', name: 'trois doigts levés', leds: [0, 0, 1] },
+    { id: 'FOUR_FINGERS', short: '4 DOIGTS', name: 'quatre doigts levés', leds: [1, 1, 0] },
+    { id: 'OPEN_HAND', short: 'OUVERTE', name: 'main ouverte', leds: [1, 1, 1] }
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var fingers = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+  var leds = document.querySelectorAll('#demo-leds .led');
+  var buttons = document.querySelectorAll('.demo-controls [data-n]');
+  var play = $('demo-play');
+  var TOPS = [0, 14, 4, 12, 24];
+  var current = 0; var timer = null;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function up(n, i) { return i === 0 ? n === 5 : n >= i; }       // même règle que le dessin de l'écran OLED (esp32/sketch.ino)
+  function show(n) {
+    current = n; var g = G[n];
+    fingers.forEach(function (name, i) {
+      var r = $('f-' + name); var isUp = up(n, i);
+      r.classList.toggle('down', !isUp);
+      if (i === 0) { r.setAttribute('x', isUp ? 4 : 2); r.setAttribute('y', isUp ? 62 : 84); r.setAttribute('height', isUp ? 40 : 30); }
+      else { var top = TOPS[i]; r.setAttribute('y', isUp ? top : 60); r.setAttribute('height', isUp ? 84 - top : 22); }
+    });
+    leds.forEach(function (el, i) { el.classList.toggle('on', !!g.leds[i]); });
+    var on = g.leds.map(function (v, i) { return v ? 'LED ' + (i + 1) : null; }).filter(Boolean);
+    $('demo-leds').setAttribute('aria-label', on.length ? on.join(' et ') + ' allumée' + (on.length > 1 ? 's' : '') : 'Toutes les LED éteintes');
+    $('demo-json').textContent = '{"fingers":' + n + ',"gesture":"' + g.id + '","detected":true}';
+    $('demo-oled-n').textContent = n;
+    $('demo-oled-t').innerHTML = g.short + '<br>MQTT OK';
+    $('demo-live').textContent = 'Geste : ' + g.name + ' (' + n + ' doigt' + (n > 1 ? 's' : '') + '). ' + (on.length ? on.join(', ') + ' allumée' + (on.length > 1 ? 's' : '') + '.' : 'Aucune LED allumée.');
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-n')) === n && !timer)); });
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } play.setAttribute('aria-pressed', 'false'); play.textContent = 'Lecture'; }
+  function start() { stop(); timer = setInterval(function () { show((current + 1) % 6); }, 2200); play.setAttribute('aria-pressed', 'true'); play.textContent = 'Pause'; buttons.forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); }
+  play.addEventListener('click', function () { if (timer) { stop(); show(current); } else start(); });
+  buttons.forEach(function (b) { b.addEventListener('click', function () { stop(); show(Number(b.getAttribute('data-n'))); }); });
+  show(0);
+  if (reduce) { stop(); show(2); } else start();
+})();
+</script>
 
 <footer>
   <div class="wrap">Smart Hand Gesture Recognition – IoT · version 1.0 · MediaPipe 1.2.3, MQTT.js 5.16.1, ESP32 sous Wokwi · plan, contrat MQTT, tests et verdicts dans le dossier <code>documentation/</code>.</div>
