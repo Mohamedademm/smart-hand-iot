@@ -71,7 +71,7 @@ export function createMqttLink({
     connect, disconnect, retry: connect,
     publishGesture(count, opts = {}) {
       const s = Number.isInteger(opts.seq) ? opts.seq : seq++;
-      return send(topics.gesture, buildGestureMessage({ count, seq: s, session }));
+      return send(topics.gesture, buildGestureMessage({ count, seq: s, session, pose: opts.pose }));
     },
     publishRaw(payload) { return send(topics.gesture, String(payload)); },
     get state() { return state; },

@@ -83,8 +83,9 @@ setInterval(() => { // 3 battements manqués -> hors ligne
 
 let loopGen = 0;
 let lastFrameAt = 0;
+let stablePose = null; // pose du geste stable (pouce levé, victoire), envoyée à l'ESP32
 // Ne republie que si une image a été analysée récemment (onglet masqué ou flux figé : rien n'est envoyé).
-function publishCurrent() { if (link && !busy() && stab.present && stab.stable !== null && performance.now() - lastFrameAt < 500) link.publishGesture(stab.stable); }
+function publishCurrent() { if (link && !busy() && stab.present && stab.stable !== null && performance.now() - lastFrameAt < 500) link.publishGesture(stab.stable, { pose: stablePose }); }
 function startRefresh() { clearInterval(refreshTimer); refreshTimer = setInterval(publishCurrent, CONFIG.mqtt.refreshMs); }
 
 // ---- Calibrage guidé ----
@@ -148,6 +149,7 @@ function frame(gen) {
   const r = stab.update({ detected: count !== null, count: count ?? undefined });
   ui.drawOverlay(res.detected ? { landmarks: res.landmarks } : null);
   ui.setDetection({ handPresent: r.handPresent });
+  stablePose = analysis && r.stableCount === analysis.count ? analysis.pose : null;
   if (r.event === 'found') hist('Main détectée', 'hand-found');
   if (r.event === 'lost') { ui.setGesture(null); hist('Aucune main détectée', 'hand-lost'); }
   if (r.event === 'gesture') {
@@ -155,7 +157,7 @@ function frame(gen) {
     ui.setGesture({ count: g.count, id: g.id, label: poseLabel(g, analysis), fingers: analysis.fingers });
     hist(poseLabel(g, analysis), 'gesture', g.count);
     if (!busy()) { timeline.record(g.count, Date.now()); redrawTimeline(); }
-    if (link && !busy()) link.publishGesture(g.count);
+    if (link && !busy()) link.publishGesture(g.count, { pose: stablePose });
   } else if (analysis && r.stableCount === analysis.count) {
     const g = GESTURES[r.stableCount];
     ui.setGesture({ count: g.count, id: g.id, label: poseLabel(g, analysis), fingers: analysis.fingers });

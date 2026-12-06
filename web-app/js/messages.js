@@ -4,11 +4,14 @@ import { GESTURES } from './config.js';
 export const MAX_PAYLOAD_BYTES = 256;
 const MAX_SEQ = 2147483647;
 
-export function buildGestureMessage({ count, seq, session, now = Date.now() }) {
+export const POSE_FINGERS = Object.freeze({ THUMBS_UP: 1, VICTORY: 2 });
+
+export function buildGestureMessage({ count, seq, session, pose, now = Date.now() }) {
   const g = GESTURES[count];
   if (!Number.isInteger(count) || !g) throw new RangeError('count doit être un entier de 0 à 5');
   const msg = { fingers: count, gesture: g.id, detected: true };
   if (Number.isInteger(seq) && seq >= 0) msg.seq = seq;
+  if (typeof pose === 'string' && POSE_FINGERS[pose] === count) msg.pose = pose;
   msg.ts = now;
   if (typeof session === 'string' && session) msg.session = session.slice(0, 16);
   return JSON.stringify(msg);
@@ -33,6 +36,7 @@ export function validateGestureMessage(input) {
   if (typeof v.gesture !== 'string' || !GESTURES.some((g) => g.id === v.gesture)) return { ok: false, reason: 'bad_gesture' };
   if (GESTURES[v.fingers].id !== v.gesture) return { ok: false, reason: 'mismatch' };
   if (v.detected !== true) return { ok: false, reason: 'bad_detected' };
+  if ('pose' in v && !(typeof v.pose === 'string' && Object.hasOwn(POSE_FINGERS, v.pose) && POSE_FINGERS[v.pose] === v.fingers)) return { ok: false, reason: 'bad_pose' };
   if ('seq' in v && !(Number.isInteger(v.seq) && v.seq >= 0 && v.seq <= MAX_SEQ)) return { ok: false, reason: 'bad_seq' };
   return { ok: true, value: v };
 }
@@ -55,7 +59,7 @@ export function parseStatusMessage(input) {
   return {
     ok: true,
     value: {
-      state: v.state, event: str(v.event), fingers: int(v.fingers), gesture: str(v.gesture), leds,
+      state: v.state, event: str(v.event), fingers: int(v.fingers), gesture: str(v.gesture), pose: str(v.pose), leds,
       ack: int(v.ack), rejected: int(v.rejected) ?? 0, reason: str(v.reason), rssi: int(v.rssi), uptime: int(v.uptime),
     },
   };

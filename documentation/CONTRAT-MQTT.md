@@ -1,6 +1,6 @@
 # Contrat de communication — Smart Hand Gesture Recognition – IoT
 
-Version 1.0 · 2026-11-29 · **Source de vérité commune** à l'application web (JavaScript) et à l'ESP32 (C++). Toute modification passe par Boss et met à jour ce fichier, `web-app/js/{config,messages}.js`, `esp32/sketch.ino` et `tools/`.
+Version 1.1 (champ facultatif `pose`) · 2026-11-29 · **Source de vérité commune** à l'application web (JavaScript) et à l'ESP32 (C++). Toute modification passe par Boss et met à jour ce fichier, `web-app/js/{config,messages}.js`, `esp32/sketch.ino` et `tools/`.
 
 ## 1. Transport
 
@@ -36,6 +36,7 @@ La **salle** (`ROOM`) est un identifiant aléatoire de 16 caractères hexadécim
 | `fingers` | entier | oui | 0 ≤ n ≤ 5 (pas de flottant, pas de chaîne) |
 | `gesture` | chaîne | oui | une valeur de la table ci-dessous **et cohérente avec `fingers`** |
 | `detected` | booléen | oui | doit valoir `true` (l'application n'envoie jamais de commande sans main) |
+| `pose` | chaîne | non | `THUMBS_UP` (seulement avec `fingers`=1) ou `VICTORY` (seulement avec `fingers`=2) ; sinon rejet `bad_pose`. N'influence **pas** les LED ; affichée sur l'OLED et renvoyée dans l'état |
 | `seq` | entier ≥ 0 | non | compteur d'envoi ; l'ESP32 le renvoie dans `ack` |
 | `ts` | entier | non | horodatage ms (informatif) |
 | `session` | chaîne ≤ 16 | non | identifiant de page (informatif) |
@@ -70,6 +71,7 @@ Table LED = lecture **littérale** du CDC §7.1 (chaque geste définit l'état c
 | `event` | chaîne | `boot` \| `applied` \| `rejected` \| `heartbeat` |
 | `fingers`, `gesture` | entier / chaîne ou `null` | dernier geste appliqué (`null` avant la première commande valide) |
 | `leds` | `[0\|1, 0\|1, 0\|1]` | état réel des LED1, LED2, LED3 |
+| `pose` | chaîne | présente seulement si la dernière commande valide portait une pose |
 | `ack` | entier ou `null` | dernier `seq` appliqué |
 | `rejected` | entier | messages rejetés depuis le démarrage |
 | `reason` | chaîne (si `event="rejected"`) | code du §5 |
@@ -88,8 +90,9 @@ Ordre des contrôles et code de rejet :
 5. `gesture` absent, non texte ou hors table → `bad_gesture`
 6. `gesture` ≠ nom attendu pour `fingers` → `mismatch`
 7. `detected` absent ou ≠ `true` → `bad_detected`
-8. `seq` présent mais pas un entier ≥ 0 → `bad_seq`
-9. plus de 10 messages traités dans la même seconde (côté ESP32) → `rate`
+8. `pose` présent mais ni `THUMBS_UP` avec `fingers`=1 ni `VICTORY` avec `fingers`=2 (y compris `null`, nombre, chaîne vide) → `bad_pose`
+9. `seq` présent mais pas un entier ≥ 0 → `bad_seq`
+10. plus de 10 messages traités dans la même seconde (côté ESP32) → `rate`
 
 Écart connu : un nombre écrit `1.0` est un entier pour JavaScript (accepté) mais un décimal pour ArduinoJson (rejeté `bad_fingers`). L'application n'envoie jamais ce format.
 

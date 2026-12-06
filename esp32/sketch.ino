@@ -45,6 +45,7 @@ char clientId[40];
 
 uint8_t ledState[3] = {0, 0, 0};
 int lastFingers = -1;                           // -1 : aucune commande valide reçue
+int lastPose = 0;                               // 0 : aucune ; 1 : pouce levé ; 2 : victoire
 long lastSeq = -1;                              // -1 : aucun seq reçu
 uint32_t rejectedCount = 0;
 
@@ -62,6 +63,8 @@ bool wifiWasUp = false;
 Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 bool oledOk = false;
 bool mqttOk = false;
+const char* const POSE_NAMES[3] = {"", "THUMBS_UP", "VICTORY"};
+const char* const POSE_SHORT[3] = {"", "POUCE LEVE", "VICTOIRE"};
 const char* const SHORT_NAMES[6] = {"POING","1 DOIGT","2 DOIGTS","3 DOIGTS","4 DOIGTS","OUVERTE"};
 
 // Main dessinée doigt par doigt : doigt levé = capsule pleine, doigt plié = contour sur la paume.
@@ -85,7 +88,7 @@ void drawScreen() {
   if (lastFingers >= 0) {
     drawHand(lastFingers);
     oled.setTextSize(5); oled.setCursor(88, 4); oled.print(lastFingers);
-    oled.setTextSize(1); oled.setCursor(66, 48); oled.print(SHORT_NAMES[lastFingers]);
+    oled.setTextSize(1); oled.setCursor(66, 48); oled.print(lastPose ? POSE_SHORT[lastPose] : SHORT_NAMES[lastFingers]);
   } else {
     oled.setTextSize(1); oled.setCursor(4, 20); oled.print("En attente");
     oled.setCursor(4, 32); oled.print("d'un geste...");
@@ -118,12 +121,13 @@ void publishStatus(const char* event, const char* reason = nullptr) {
   }
   JsonArray leds = doc["leds"].to<JsonArray>();
   for (int i = 0; i < 3; i++) leds.add(ledState[i]);
+  if (lastPose) doc["pose"] = POSE_NAMES[lastPose];
   if (lastSeq >= 0) doc["ack"] = lastSeq; else doc["ack"] = nullptr;
   doc["rejected"] = rejectedCount;
   doc["rssi"] = WiFi.RSSI();
   doc["uptime"] = millis() / 1000;
   if (reason) doc["reason"] = reason;
-  char buf[256];
+  char buf[320];
   size_t n = serializeJson(doc, buf, sizeof(buf));
   mqtt.publish(topicStatus, (const uint8_t*)buf, n, true);
 }
@@ -165,6 +169,17 @@ void handleGesture(const uint8_t* payload, unsigned int length) {
 
   bool hasSeq = false;
   for (JsonPair kv : doc.as<JsonObject>()) if (strcmp(kv.key().c_str(), "seq") == 0) hasSeq = true;
+  int pose = 0;
+  bool hasPose = false;
+  for (JsonPair kv : doc.as<JsonObject>()) if (strcmp(kv.key().c_str(), "pose") == 0) hasPose = true;
+  if (hasPose) {
+    JsonVariant vp = doc["pose"];
+    if (!vp.is<const char*>()) { reject("bad_pose", length); return; }
+    const char* ps = vp.as<const char*>();
+    if (strcmp(ps, "THUMBS_UP") == 0 && fingers == 1) pose = 1;
+    else if (strcmp(ps, "VICTORY") == 0 && fingers == 2) pose = 2;
+    else { reject("bad_pose", length); return; }
+  }
   long seq = -1;
   if (hasSeq) {
     JsonVariant vs = doc["seq"];
@@ -173,6 +188,7 @@ void handleGesture(const uint8_t* payload, unsigned int length) {
   }
 
   lastFingers = fingers;
+  lastPose = pose;
   if (hasSeq) lastSeq = seq;
   applyLeds(fingers);
   Serial.printf("[APPLY] fingers=%d gesture=%s leds=%d%d%d seq=%ld\n",

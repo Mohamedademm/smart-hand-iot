@@ -62,3 +62,20 @@ test('cohérence JS / outils / sketch.ino : salle, gestes, table LED', () => {
   const rows = [...(/LED_MAP\[6\]\[3\]\s*=\s*\{(.*)\};/.exec(ino)?.[1] ?? '').matchAll(/\{(\d),(\d),(\d)\}/g)].map((m) => m.slice(1).map(Number));
   assert.deepEqual(rows, LED_MAP.map((r) => [...r]), 'LED_MAP du sketch');
 });
+
+test('pose facultative : construite seulement si cohérente avec le nombre de doigts', () => {
+  assert.equal(JSON.parse(buildGestureMessage({ count: 1, pose: 'THUMBS_UP', now: 1 })).pose, 'THUMBS_UP');
+  assert.equal(JSON.parse(buildGestureMessage({ count: 2, pose: 'VICTORY', now: 1 })).pose, 'VICTORY');
+  assert.equal('pose' in JSON.parse(buildGestureMessage({ count: 3, pose: 'VICTORY', now: 1 })), false);
+  assert.equal('pose' in JSON.parse(buildGestureMessage({ count: 1, now: 1 })), false);
+});
+
+test('pose : validation identique au firmware (bad_pose)', () => {
+  const base = (n, g) => ({ fingers: n, gesture: g, detected: true });
+  assert.equal(validateGestureMessage({ ...base(1, 'ONE_FINGER'), pose: 'THUMBS_UP' }).ok, true);
+  assert.equal(validateGestureMessage({ ...base(2, 'TWO_FINGERS'), pose: 'VICTORY' }).ok, true);
+  for (const bad of ['THUMBS_DOWN', 'VICTORY', 1, null, '']) {
+    assert.equal(validateGestureMessage({ ...base(1, 'ONE_FINGER'), pose: bad }).reason, 'bad_pose');
+  }
+  assert.equal(validateGestureMessage({ ...base(3, 'THREE_FINGERS'), pose: 'THUMBS_UP' }).reason, 'bad_pose');
+});

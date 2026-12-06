@@ -51,3 +51,11 @@ test("le test de précision est branché : aucune publication MQTT pendant le te
   const html = read("index.html");
   for (const id of ["acc-panel", "btn-acc-start", "btn-acc-cancel", "btn-acc-copy", "acc-result", "acc-message", "acc-progress"]) assert.match(html, new RegExp("id=\"" + id + "\""));
 });
+
+test('la pose est transmise au contrat et au firmware (bad_pose des deux côtés)', () => {
+  assert.ok(read('js/app.js').includes('link.publishGesture(g.count, { pose: stablePose })'));
+  assert.ok(read('js/mqtt.js').includes('pose: opts.pose'));
+  const ino = readFileSync(new URL('../esp32/sketch.ino', import.meta.url), 'utf8');
+  assert.ok(ino.includes('reject("bad_pose"') && ino.includes('POSE_NAMES'));
+  assert.ok(readFileSync(new URL('../documentation/CONTRAT-MQTT.md', import.meta.url), 'utf8').includes('bad_pose'));
+});
