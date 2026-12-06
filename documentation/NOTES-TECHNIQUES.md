@@ -75,7 +75,7 @@ Pas de Python (raccourci du Microsoft Store seulement) ; Node 24 disponible ; ce
 
 ## Erreurs rouges attendues dans la console (MediaPipe)
 
-`Connecting to 'https://odml.pa.googleapis.com/v1/log' violates the following Content Security Policy directive` : MediaPipe tente d'envoyer des journaux d'usage à Google. La CSP (`connect-src`) le bloque volontairement : la détection fonctionne (« Graph successfully started running ») et rien ne part chez Google. Ne pas ajouter ce domaine à la CSP. Les avertissements `OpenGL error checking is disabled` et `NORM_RECT without IMAGE_DIMENSIONS` viennent de la bibliothèque et sont sans effet.
+`Connecting to 'https://odml.pa.googleapis.com/v1/log' violates the following Content Security Policy directive` : MediaPipe tente d'envoyer des journaux d'usage à Google. Depuis le 2026-12-06, `web-app/js/noTelemetry.js` court-circuite cette requête (réponse vide 204) avant le réseau : plus d'erreur rouge, et rien ne part chez Google. La CSP (`connect-src`) reste le filet de sécurité et bloque : la détection fonctionne (« Graph successfully started running ») et rien ne part chez Google. Ne pas ajouter ce domaine à la CSP. Les avertissements `OpenGL error checking is disabled` et `NORM_RECT without IMAGE_DIMENSIONS` viennent de la bibliothèque et sont sans effet.
 
 ## Bibliothèques Wokwi épinglées (2026-12-04)
 

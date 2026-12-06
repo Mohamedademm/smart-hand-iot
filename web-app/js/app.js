@@ -1,4 +1,5 @@
 // Orchestration : caméra -> MediaPipe -> comptage des doigts -> filtre temporel -> interface + MQTT.
+import './noTelemetry.js';
 import { CONFIG, GESTURES, topicsFor } from './config.js';
 import { createUi } from './ui.js';
 import { createCamera } from './camera.js';
