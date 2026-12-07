@@ -56,3 +56,12 @@ Autres constats : testament `{"state":"offline"}` publié par le broker à l'arr
 ## 2026-12-04 : rejeu sur l’ESP32 simulé (L5/L6)
 
 Bibliothèques épinglées (ArduinoJson 7.4.3, PubSubClient 2.8.0, Adafruit SSD1306 2.5.18, Adafruit GFX 1.12.6). Chrome au premier plan : simulation à 100 %, `[MQTT] connecte`, OLED « En attente d’un geste / MQTT OK ». Six gestes publiés par `tools/mqtt-cli.mjs` : six événements `applied`, LED [0,0,1] pour 3 doigts et [1,1,1] pour 5, `ack` 103 et 105. Quatorze messages invalides publiés : compteur `rejected` = 14, LED inchangées. Motifs vus dans la console série ou le sujet d’état : bad_json, bad_fingers, not_object, bad_seq, bad_gesture, mismatch, too_big. **Non prouvé** : les motifs des 7 autres messages un par un ; l’aller-retour avec la page web ; le comportement de la simulation quand la fenêtre n’est pas au premier plan (18-38 %, déconnexions MQTT).
+
+## Pose envoyée à l'ESP32 (contrat 1.1), essai Wokwi du 2026-12-07
+Firmware compilé sur wokwi.com (bibliothèques épinglées) et démarré (broker public, simulation à 99 %). Messages publiés avec `tools/mqtt-cli.mjs pub` :
+| Message | Résultat sur la console série |
+|---|---|
+| 1 doigt + `THUMBS_UP` (seq 9001) | `[APPLY] fingers=1 ... leds=100 seq=9001` |
+| 3 doigts + `VICTORY` (seq 9002) | `[REJECT] bad_pose (83 octets)` |
+| 2 doigts + `VICTORY` (seq 9003) | `[APPLY] fingers=2 ... leds=010 seq=9003`, OLED « VICTOIRE » |
+Prouvé : compilation, application des poses valides sans changer les LED, rejet `bad_pose`. Non prouvé : poses reconnues sur une vraie main, échange complet page → ESP32 → page avec pose, broker privé (L8).
