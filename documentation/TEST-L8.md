@@ -1,5 +1,7 @@
 # Essai réel du broker privé (L8)
 
+> Statut au 2026-12-09 : non exécuté. Le broker public est conservé (HiveMQ Cloud est devenu payant, essai gratuit seulement). Ce protocole reste valable pour un broker privé.
+
 Prérequis : cluster HiveMQ Cloud, identifiants `web` et `esp32` (Publish and Subscribe). Aucun mot de passe n'est écrit dans le dépôt.
 
 ## Étapes
