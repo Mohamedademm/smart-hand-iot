@@ -39,3 +39,9 @@ Lecture des gestes sur vraie main pour cette page (la caméra de l'utilisateur e
 - **Prouvé** : 111 tests verts (10 de logique, 1 statique de la page). Parcours réel dans Chrome (localhost:5173/rps.html) aux boutons : mode impossible = 3 manches perdues sur 3 ; mode normal = manches gagnées, perdues et égalités, empreinte « Vérifié » à chaque manche ; statistiques et historique mis à jour ; aucune erreur console ; pas de défilement horizontal à 375 px.
 - **Non prouvé** : lecture des gestes à la caméra (caméra de l'utilisateur absente côté Windows), rendu sur vrai téléphone, lecteur d'écran.
 - **Verdict de Boss (auto-relecture, à confirmer)** : PASS pour le jeu aux boutons ; « non prouvé » pour la caméra. Amélioration proposée : un mode d'entraînement qui affiche en direct le coup lu avant le « Hop ! », pour vérifier la caméra sans jouer.
+
+## 6. Ajouts du 2026-12-11 (suite)
+- Jeu automatique à la caméra : décompte 3-2-1-Hop, minuteur, pause entre manches, bouton pause/reprise.
+- Sons WebAudio (coupables, choix mémorisé), vibration, main du robot qui pompe pendant le décompte.
+- Aperçu en direct pendant le décompte : « Je vois : Pierre » / « Je ne vois pas votre main ». Seules les images après « Hop ! » comptent pour le coup retenu.
+- Non prouvé : tout ce qui touche la caméra (aucune caméra côté Windows) ; sons et animation non vus ni entendus par l'auteur.

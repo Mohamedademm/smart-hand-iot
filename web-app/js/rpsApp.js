@@ -6,7 +6,7 @@ import { analyzeHand, toIsotropic } from './gestureRecognition.js';
 import { createSound, loadSound, saveSound } from './rps/sound.js';
 import { loadCalibration } from './calibration.js';
 import {
-  MOVE_LABEL, MODES, randomMove, commitMove, verifyCommit, resolveRound, readMove, createMatch,
+  MOVE_LABEL, MODES, randomMove, commitMove, verifyCommit, resolveRound, readMove, moveFromCount, createMatch,
   loadStats, saveStats, updateStats, loadMode, saveMode, emptyStats, isMove,
 } from './rps/game.js';
 
@@ -246,20 +246,27 @@ el.btnCam.addEventListener('click', async () => {
   catch (e) { el.camText.textContent = 'Détection de la main indisponible (réseau ?). Jouez avec les boutons.'; detectorReady = false; setBusy(busy); console.error('[rps]', e); }
 });
 
+let recording = false;
+// Détection en continu pendant le décompte (aperçu en direct) ; seules les images après « Hop ! » servent à lire le coup.
 function startWindow() {
-  const gen = ++loopGen; collecting = [];
+  const gen = ++loopGen; collecting = []; recording = false;
   const step = () => {
     if (gen !== loopGen || !collecting) return;
     const f = () => {
       if (gen !== loopGen || !collecting) return;
+      let count = null; let seen = false;
       if (el.video.readyState >= 2 && detector.state === 'ready') {
         const res = detector.detect(el.video, performance.now());
+        seen = res.detected;
         if (res.detected) {
           try {
             const pts = res.worldLandmarks ?? toIsotropic(res.landmarks, el.video.videoWidth, el.video.videoHeight);
-            collecting.push(analyzeHand(pts, thresholds ?? {}).count);
-          } catch { collecting.push(null); }
-        } else collecting.push(null);
+            count = analyzeHand(pts, thresholds ?? {}).count;
+          } catch { count = null; }
+        }
+        if (recording) collecting.push(count);
+        const m = (liveMove(count));
+        $('player-move-text').textContent = !seen ? 'Je ne vois pas votre main' : m ? 'Je vois : ' + MOVE_LABEL[m] : 'Je vois votre main…';
       }
       step();
     };
@@ -267,15 +274,17 @@ function startWindow() {
   };
   step();
 }
+const liveMove = (count) => moveFromCount(count);
 
 const timerBar = $('timer-bar');
 function cameraMove() {
   return async () => {
     showMove('robot', 'ROCK', { text: 'Le robot s’apprête…' }); shake(true);
+    startWindow();
     for (let i = 0; i < 3; i += 1) { say(COUNTDOWN[i], 'count'); sound.play('tick'); await wait(reduced ? 300 : STEP_MS); }
     say(COUNTDOWN[3], 'count'); sound.play('go'); shake(false);
-    startWindow(); await wait(WINDOW_MS);
-    const counts = collecting ?? []; collecting = null; loopGen += 1;
+    recording = true; await wait(WINDOW_MS);
+    const counts = collecting ?? []; collecting = null; recording = false; loopGen += 1;
     if (!counts.some((c) => c !== null)) say('Aucune main vue : placez-la devant la caméra.', 'draw');
     const read = readMove(counts);
     return read ? read.move : null;
