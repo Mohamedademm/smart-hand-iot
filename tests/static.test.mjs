@@ -80,3 +80,15 @@ test('page Pierre-Feuille-Ciseaux : CSP, aucun style en ligne, ids utilisés par
   assert.match(read('index.html'), /href="rps\.html"/);
   assert.doesNotMatch(js, /innerHTML|eval\(|publish|mqtt/i, "la page jeu n'envoie rien et n'injecte pas de HTML");
 });
+
+test('partage et accessibilité : balises Open Graph, langue, titre, lien d’évitement sur les deux pages', () => {
+  for (const p of ['index.html', 'rps.html']) {
+    const h = read(p);
+    assert.match(h, /<html lang="fr"/);
+    assert.match(h, /property="og:title"/);
+    assert.match(h, /property="og:description"/);
+    assert.match(h, /<title>[^<]{5,}<\/title>/);
+    assert.match(h, /class="skip-link"/);
+    assert.match(h, /<main[^>]*id="main"/);
+  }
+});

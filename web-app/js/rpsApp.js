@@ -1,12 +1,13 @@
 // Pierre-Feuille-Ciseaux : branchement page <-> logique (js/rps/game.js). Aucun envoi réseau : tout reste dans le navigateur.
 import './noTelemetry.js';
+import './pwa.js';
 import { createCamera } from './camera.js';
 import { createHandDetector } from './handDetection.js';
 import { analyzeHand, toIsotropic } from './gestureRecognition.js';
 import { createSound, loadSound, saveSound } from './rps/sound.js';
 import { loadCalibration } from './calibration.js';
 import {
-  MOVE_LABEL, MODES, randomMove, commitMove, verifyCommit, resolveRound, readMove, moveFromCount, createMatch,
+  MOVE_LABEL, MODES, randomMove, commitMove, verifyCommit, resolveRound, readMove, moveFromFingers, createMatch,
   loadStats, saveStats, updateStats, loadMode, saveMode, emptyStats, isMove,
 } from './rps/game.js';
 
@@ -261,7 +262,7 @@ function startWindow() {
         if (res.detected) {
           try {
             const pts = res.worldLandmarks ?? toIsotropic(res.landmarks, el.video.videoWidth, el.video.videoHeight);
-            count = analyzeHand(pts, thresholds ?? {}).count;
+            count = moveFromFingers(analyzeHand(pts, thresholds ?? {}).fingers);
           } catch { count = null; }
         }
         if (recording) collecting.push(count);
@@ -274,7 +275,7 @@ function startWindow() {
   };
   step();
 }
-const liveMove = (count) => moveFromCount(count);
+const liveMove = (move) => move;
 
 const timerBar = $('timer-bar');
 function cameraMove() {

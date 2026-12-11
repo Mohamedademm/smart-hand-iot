@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MOVES, winner, moveFromCount, readMove, randomMove, commitMove, verifyCommit, impossibleMove,
+  MOVES, winner, moveFromCount, moveFromFingers, readMove, randomMove, commitMove, verifyCommit, impossibleMove,
   resolveRound, createMatch, emptyStats, updateStats, loadStats, saveStats, loadMode, saveMode,
 } from '../web-app/js/rps/game.js';
 
@@ -115,4 +115,26 @@ test('stockage : valeurs corrompues ou stockage indisponible ne cassent rien', (
   assert.deepEqual(loadStats(broken), emptyStats());
   assert.equal(saveStats(broken, emptyStats()), false);
   assert.equal(loadMode(broken), 'normal');
+});
+
+test('doigts sans le pouce : 16 combinaisons, le pouce ne change rien', () => {
+  const expected = (i, m, r, p) => {
+    const n = i + m + r + p;
+    if (n === 0) return 'ROCK';
+    if (i && m && !r && !p) return 'SCISSORS';
+    if (n >= 3) return 'PAPER';
+    return null;
+  };
+  const seen = { ROCK: 0, PAPER: 0, SCISSORS: 0, none: 0 };
+  for (let b = 0; b < 16; b += 1) {
+    const [i, m, r, p] = [b & 1, (b >> 1) & 1, (b >> 2) & 1, (b >> 3) & 1].map(Boolean);
+    for (const thumb of [true, false]) {
+      const got = moveFromFingers({ thumb, index: i, middle: m, ring: r, pinky: p });
+      assert.equal(got, expected(+i, +m, +r, +p), JSON.stringify({ i, m, r, p }));
+      if (thumb) seen[got ?? 'none'] += 1;
+    }
+  }
+  assert.deepEqual(seen, { ROCK: 1, SCISSORS: 1, PAPER: 5, none: 9 });
+  assert.equal(moveFromFingers(null), null);
+  assert.equal(readMove(['ROCK', 'ROCK', 'ROCK', 'ROCK', null]).move, 'ROCK', 'readMove accepte aussi des coups déjà lus');
 });

@@ -25,10 +25,24 @@ export function moveFromCount(count) {
   return null;
 }
 
-/** Coup retenu sur une fenêtre d'images : le plus fréquent parmi les coups valides, avec au moins `minFrames` images. */
+/**
+ * Coup d'après les doigts levés, SANS le pouce (souvent mal lu) : aucun doigt = pierre ; index + majeur seuls = ciseaux ;
+ * au moins trois des quatre autres doigts = feuille ; tout le reste (un seul doigt, deux doigts non voisins…) = illisible.
+ */
+export function moveFromFingers(f) {
+  if (!f || typeof f !== 'object') return null;
+  const { index, middle, ring, pinky } = f;
+  const up = [index, middle, ring, pinky].filter(Boolean).length;
+  if (up === 0) return 'ROCK';
+  if (index && middle && !ring && !pinky) return 'SCISSORS';
+  if (up >= 3) return 'PAPER';
+  return null;
+}
+
+/** Coup retenu sur une fenêtre d'images (nombres de doigts, ou coups déjà lus) : le plus fréquent parmi les coups valides, avec au moins `minFrames` images. */
 export function readMove(counts, { minFrames = 4 } = {}) {
   const tally = { ROCK: 0, PAPER: 0, SCISSORS: 0 };
-  for (const c of counts) { const m = moveFromCount(c); if (m) tally[m] += 1; }
+  for (const c of counts) { const m = isMove(c) ? c : moveFromCount(c); if (m) tally[m] += 1; }
   const best = MOVES.reduce((a, b) => (tally[b] > tally[a] ? b : a));
   if (tally[best] < minFrames) return null;
   const ties = MOVES.filter((m) => tally[m] === tally[best]);
