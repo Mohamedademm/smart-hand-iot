@@ -59,3 +59,10 @@ test('la pose est transmise au contrat et au firmware (bad_pose des deux côtés
   assert.ok(ino.includes('reject("bad_pose"') && ino.includes('POSE_NAMES'));
   assert.ok(readFileSync(new URL('../documentation/CONTRAT-MQTT.md', import.meta.url), 'utf8').includes('bad_pose'));
 });
+
+test('vercel.json publie web-app/ sans build (sinon 404 à la racine du dépôt)', () => {
+  const v = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(v.outputDirectory, 'web-app');
+  assert.equal(v.buildCommand, null);
+  assert.ok(readFileSync(new URL('../web-app/index.html', import.meta.url), 'utf8').length > 1000);
+});
