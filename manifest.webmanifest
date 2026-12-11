@@ -1,0 +1,17 @@
+{
+  "name": "Smart Hand : gestes et Pierre-Feuille-Ciseaux",
+  "short_name": "Smart Hand",
+  "description": "Les gestes de la main commandent un ESP32 ; jeu Pierre-Feuille-Ciseaux contre un robot.",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d141d",
+  "theme_color": "#0d141d",
+  "icons": [
+    { "src": "assets/images/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Pierre-Feuille-Ciseaux", "url": "./rps.html" }
+  ]
+}

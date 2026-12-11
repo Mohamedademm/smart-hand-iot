@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com wss://broker.hivemq.com:8884; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#eef2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d141d" media="(prefers-color-scheme: dark)">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Pierre-Feuille-Ciseaux contre un robot : jouez avec votre main devant la caméra ou avec les boutons. Mode normal équitable et vérifiable, ou mode impossible.">
+  <title>Pierre-Feuille-Ciseaux contre le robot</title>
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Pierre-Feuille-Ciseaux contre le robot">
+  <meta property="og:description" content="Jouez avec votre main devant la caméra : mode normal vérifiable ou mode impossible.">
+  <meta property="og:url" content="https://smart-hand-iot.vercel.app/rps.html">
+  <meta name="twitter:card" content="summary">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/rps.css">
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js" defer></script>
+  <script type="module" src="js/rpsApp.js"></script>
+</head>
+<body class="rps-page">
+
+  <!-- Dessins des trois coups : currentColor pour le contour, jetons pour le remplissage -->
+  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="m-ROCK" viewBox="0 0 100 100">
+      <rect class="skin" x="22" y="34" width="56" height="48" rx="18"/>
+      <rect class="skin" x="26" y="26" width="12" height="22" rx="6"/>
+      <rect class="skin" x="40" y="22" width="12" height="26" rx="6"/>
+      <rect class="skin" x="54" y="24" width="12" height="24" rx="6"/>
+      <rect class="skin" x="68" y="30" width="11" height="20" rx="5.5"/>
+      <rect class="skin" x="12" y="50" width="22" height="13" rx="6.5" transform="rotate(-18 23 56)"/>
+    </symbol>
+    <symbol id="m-PAPER" viewBox="0 0 100 100">
+      <rect class="skin" x="26" y="48" width="48" height="40" rx="16"/>
+      <rect class="skin" x="26" y="10" width="11" height="48" rx="5.5"/>
+      <rect class="skin" x="39" y="5" width="11" height="52" rx="5.5"/>
+      <rect class="skin" x="52" y="8" width="11" height="50" rx="5.5"/>
+      <rect class="skin" x="65" y="16" width="10" height="44" rx="5"/>
+      <rect class="skin" x="9" y="44" width="30" height="12" rx="6" transform="rotate(-38 24 50)"/>
+    </symbol>
+    <symbol id="m-SCISSORS" viewBox="0 0 100 100">
+      <rect class="skin" x="26" y="52" width="48" height="36" rx="15"/>
+      <rect class="skin" x="34" y="6" width="11" height="54" rx="5.5" transform="rotate(-12 39 33)"/>
+      <rect class="skin" x="57" y="6" width="11" height="54" rx="5.5" transform="rotate(12 62 33)"/>
+      <rect class="skin" x="48" y="46" width="12" height="18" rx="6"/>
+      <rect class="skin" x="62" y="48" width="11" height="16" rx="5.5"/>
+      <rect class="skin" x="12" y="56" width="20" height="12" rx="6" transform="rotate(-18 22 62)"/>
+    </symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7.5h3.2l1.6-2h6.4l1.6 2H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-camera-off" viewBox="0 0 24 24"><path d="M4 7.5h3.2l1.6-2h6.4l1.6 2H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/><path d="M3.5 3.5 20.5 20.5"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 11V6"/><path d="M11 11V4"/><path d="M14 11V5"/><path d="M17 11V8"/><path d="M6.5 11h12v3a5.5 5.5 0 0 1-5.5 5.5h-1A5.5 5.5 0 0 1 6.5 14z"/><path d="M6.8 14.2 4 11.2"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Aller au contenu principal</a>
+
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg class="icon icon-lg" focusable="false"><use href="#i-hand"/></svg></span>
+      <div>
+        <h1 class="brand-name">Pierre-Feuille-Ciseaux</h1>
+        <p class="brand-tagline"><span lang="ar-Latn" translate="no">Hajara · Waraka · Miqas</span> : affrontez le robot de <span translate="no">Smart Hand</span>.</p>
+      </div>
+    </div>
+    <nav class="top-nav" aria-label="Pages du site">
+      <a class="btn" href="index.html">← Gestes et ESP32</a>
+    </nav>
+  </header>
+
+  <div id="error-banner" class="banner-slot" role="alert"></div>
+  <noscript><p class="noscript">Cette page a besoin de JavaScript : activez-le dans votre navigateur, puis rechargez la page.</p></noscript>
+
+  <main id="main" class="rps-layout" tabindex="-1">
+
+    <!-- Choix du mode -->
+    <section class="panel rps-modes" aria-labelledby="h-mode">
+      <h2 id="h-mode" class="panel-title">Mode de jeu</h2>
+      <fieldset class="mode-set">
+        <legend class="visually-hidden">Choisissez le mode de jeu</legend>
+        <label class="mode-card" for="mode-normal">
+          <input id="mode-normal" class="mode-input" type="radio" name="mode" value="normal" checked>
+          <span class="mode-name">Mode normal</span>
+          <span class="mode-desc">Le robot choisit son coup <strong>avant vous</strong>. Une empreinte numérique le prouve.</span>
+        </label>
+        <label class="mode-card" for="mode-adaptive">
+          <input id="mode-adaptive" class="mode-input" type="radio" name="mode" value="adaptive">
+          <span class="mode-name">Mode adaptatif</span>
+          <span class="mode-desc">Le robot joue <strong>avant vous</strong> mais apprend vos habitudes. Honnête, mais plus malin.</span>
+        </label>
+        <label class="mode-card mode-card-hard" for="mode-impossible">
+          <input id="mode-impossible" class="mode-input" type="radio" name="mode" value="impossible">
+          <span class="mode-name">Mode impossible</span>
+          <span class="mode-desc">Le robot triche : il joue <strong>après vous</strong> et gagne toujours.</span>
+        </label>
+      </fieldset>
+      <p id="mode-note" class="note" role="status"></p>
+      <div class="settings">
+        <label class="field-inline" for="set-speed">Décompte
+          <select id="set-speed"><option value="fast">Rapide</option><option value="normal" selected>Normal</option><option value="slow">Lent</option></select>
+        </label>
+        <label class="field-inline" for="set-target">Premier à
+          <select id="set-target"><option value="3" selected>3 manches</option><option value="5">5 manches</option><option value="7">7 manches</option></select>
+        </label>
+      </div>
+    </section>
+
+    <!-- Tableau des scores -->
+    <section class="panel rps-score" aria-labelledby="h-score">
+      <h2 id="h-score" class="panel-title">Score</h2>
+      <div class="scoreboard" role="group" aria-label="Score de la partie">
+        <div class="score-side">
+          <span class="score-label">Vous</span>
+          <span id="score-player" class="score-value">0</span>
+        </div>
+        <div class="score-mid">
+          <span class="score-target">Premier à <span id="score-target">3</span></span>
+          <span id="round-no" class="score-round">Manche 1</span>
+        </div>
+        <div class="score-side">
+          <span class="score-label">Robot</span>
+          <span id="score-robot" class="score-value">0</span>
+        </div>
+      </div>
+      <p id="round-banner" class="round-banner" role="status" aria-live="polite">Choisissez un coup ou lancez la manche avec la caméra.</p>
+    </section>
+
+    <!-- Le robot -->
+    <section class="panel rps-robot" aria-labelledby="h-robot">
+      <h2 id="h-robot" class="panel-title">Le robot</h2>
+      <div class="robot-stage">
+        <svg id="robot" class="robot" viewBox="0 0 120 120" data-mood="idle" role="img" aria-labelledby="robot-title">
+          <title id="robot-title">Le robot adversaire</title>
+          <line class="robot-antenna" x1="60" y1="8" x2="60" y2="22"/>
+          <circle class="robot-bulb" cx="60" cy="8" r="5"/>
+          <rect class="robot-head" x="16" y="22" width="88" height="72" rx="18"/>
+          <rect class="robot-visor" x="26" y="36" width="68" height="30" rx="12"/>
+          <circle class="robot-eye robot-eye-l" cx="46" cy="51" r="7"/>
+          <circle class="robot-eye robot-eye-r" cx="74" cy="51" r="7"/>
+          <path class="robot-mouth" d="M44 80 Q60 88 76 80"/>
+          <rect class="robot-ear" x="8" y="48" width="8" height="20" rx="4"/>
+          <rect class="robot-ear" x="104" y="48" width="8" height="20" rx="4"/>
+        </svg>
+        <div class="move-card" data-who="robot">
+          <svg id="robot-move-icon" class="move-icon is-hidden" aria-hidden="true" focusable="false"><use id="robot-move-use" href="#m-ROCK"/></svg>
+          <span id="robot-move-q" class="move-unknown" aria-hidden="true">?</span>
+          <span id="robot-move-text" class="move-text">Le robot attend</span>
+        </div>
+      </div>
+      <p id="robot-line" class="robot-line" role="status">« Prêt quand vous l’êtes. »</p>
+      <details class="proof" id="proof">
+        <summary>Preuve d’équité du robot</summary>
+        <p id="proof-text" class="note">Mode normal : à chaque manche, le robot affiche l’empreinte SHA-256 de son coup <em>avant</em> que vous jouiez. Après le coup, la page la recalcule pour vérifier qu’il n’a pas changé d’avis.</p>
+        <dl class="proof-list">
+          <dt>Empreinte annoncée</dt><dd id="proof-hash" class="mono">–</dd>
+          <dt>Coup et clé révélés</dt><dd id="proof-reveal" class="mono">–</dd>
+          <dt>Vérification</dt><dd id="proof-check">–</dd>
+        </dl>
+      </details>
+    </section>
+
+    <!-- Vous -->
+    <section class="panel rps-you" aria-labelledby="h-you">
+      <h2 id="h-you" class="panel-title">Vous</h2>
+      <div class="you-stage">
+        <div id="video-frame" class="video-frame is-mirrored" data-state="idle">
+          <video id="video" playsinline muted autoplay disablepictureinpicture aria-label="Aperçu de la caméra"></video>
+          <div class="video-placeholder">
+            <svg class="icon icon-xl" aria-hidden="true" focusable="false"><use href="#i-camera-off"/></svg>
+            <p id="placeholder-text">Caméra arrêtée. Jouez avec les boutons ou démarrez la caméra.</p>
+          </div>
+        </div>
+        <div class="move-card" data-who="player">
+          <svg id="player-move-icon" class="move-icon is-hidden" aria-hidden="true" focusable="false"><use id="player-move-use" href="#m-ROCK"/></svg>
+          <span id="player-move-q" class="move-unknown" aria-hidden="true">?</span>
+          <span id="player-move-text" class="move-text">Votre coup</span>
+        </div>
+      </div>
+
+      <div id="timer-bar" class="timer-bar" data-run="false" data-speed="normal" aria-hidden="true"><span class="timer-fill"></span></div>
+      <p id="camera-status" class="status-line" data-level="idle"><span id="camera-status-text">Caméra arrêtée.</span></p>
+      <div id="camera-alert" role="alert"></div>
+
+      <div class="controls">
+        <button id="btn-camera" class="btn" type="button">Démarrer la caméra</button>
+        <button id="btn-play-camera" class="btn btn-primary" type="button" disabled>Reprendre le jeu automatique</button>
+      </div>
+
+      <button id="btn-sound" class="btn" type="button" aria-pressed="true">Son : activé</button>
+
+      <div class="move-buttons" role="group" aria-label="Jouer avec les boutons (touches P, F, C)">
+        <button id="move-ROCK" class="btn move-btn" type="button" data-move="ROCK" aria-keyshortcuts="P"><svg class="move-btn-icon" aria-hidden="true" focusable="false"><use href="#m-ROCK"/></svg><span>Pierre</span><kbd>P</kbd></button>
+        <button id="move-PAPER" class="btn move-btn" type="button" data-move="PAPER" aria-keyshortcuts="F"><svg class="move-btn-icon" aria-hidden="true" focusable="false"><use href="#m-PAPER"/></svg><span>Feuille</span><kbd>F</kbd></button>
+        <button id="move-SCISSORS" class="btn move-btn" type="button" data-move="SCISSORS" aria-keyshortcuts="C"><svg class="move-btn-icon" aria-hidden="true" focusable="false"><use href="#m-SCISSORS"/></svg><span>Ciseaux</span><kbd>C</kbd></button>
+      </div>
+      <p class="note">Avec la caméra : <strong>poing</strong> = pierre, <strong>index et majeur</strong> = ciseaux, <strong>main ouverte</strong> = feuille (le pouce ne compte pas). Montrez votre coup au moment du « Hop ! ». La vidéo reste dans votre navigateur.</p>
+    </section>
+
+    <!-- Fin de partie -->
+    <section id="match-end" class="panel rps-end is-hidden" aria-labelledby="h-end">
+      <h2 id="h-end" class="panel-title">Partie terminée</h2>
+      <p id="match-end-text" class="end-text"></p>
+      <button id="btn-new-match" class="btn btn-primary" type="button">Nouvelle partie</button>
+    </section>
+
+    <!-- Historique et statistiques -->
+    <section class="panel rps-history" aria-labelledby="h-history">
+      <h2 id="h-history" class="panel-title">Manches</h2>
+      <ol id="rps-history" class="rps-history-list" aria-live="off"></ol>
+      <p id="history-empty" class="note">Aucune manche jouée.</p>
+    </section>
+
+    <section class="panel rps-esp32" aria-labelledby="h-esp32">
+      <h2 id="h-esp32" class="panel-title">ESP32 (facultatif)</h2>
+      <label class="check-inline" for="chk-esp32">
+        <input id="chk-esp32" type="checkbox">
+        <span>Envoyer le résultat de chaque manche à l’ESP32</span>
+      </label>
+      <p class="note">LED 1 verte = vous gagnez, LED 2 = égalité, LED 3 rouge = le robot gagne ; l’écran OLED affiche le score. Passe par un broker MQTT public : n’y envoyez rien de sensible. Désactivé par défaut.</p>
+      <p id="esp32-status" class="status-line" data-level="idle" role="status"><span id="esp32-status-text">Envoi désactivé.</span></p>
+    </section>
+
+    <section class="panel rps-stats" aria-labelledby="h-stats">
+      <h2 id="h-stats" class="panel-title">Vos statistiques</h2>
+      <dl class="stat-list">
+        <div><dt>Mode normal</dt><dd id="stat-normal">0 victoire sur 0 partie</dd></div>
+        <div><dt>Mode adaptatif</dt><dd id="stat-adaptive">0 victoire sur 0 partie</dd></div>
+        <div><dt>Mode impossible</dt><dd id="stat-impossible">0 victoire sur 0 partie</dd></div>
+        <div><dt>Meilleure série de victoires</dt><dd id="stat-streak">0</dd></div>
+      </dl>
+      <p class="note">Enregistrées uniquement dans ce navigateur.</p>
+      <button id="btn-reset-stats" class="btn" type="button">Effacer mes statistiques</button>
+    </section>
+
+    <section class="panel rps-rules" aria-labelledby="h-rules">
+      <h2 id="h-rules" class="panel-title">Règles</h2>
+      <ul class="rules-list">
+        <li>La pierre écrase les ciseaux, les ciseaux coupent la feuille, la feuille enveloppe la pierre.</li>
+        <li>Le premier à 3, 5 ou 7 manches (réglable) gagne la partie. Une égalité ou un geste illisible rejoue la manche.</li>
+        <li><strong>Mode normal :</strong> le robot tire son coup au hasard et l’engage avant vous. Rien ne dépend de votre coup.</li>
+        <li><strong>Mode adaptatif :</strong> le robot s’engage aussi avant vous, mais il observe vos coups passés et joue plus souvent ce qui bat votre coup favori. Il ne voit jamais le coup en cours.</li>
+        <li><strong>Mode impossible :</strong> le robot attend de voir votre coup, puis joue celui qui le bat. Un geste illisible lui donne la manche. Il ne peut donc pas perdre.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p><span translate="no">Smart Hand</span> · <a href="index.html">Gestes de la main et ESP32</a></p>
+  </footer>
+</body>
+</html>
