@@ -271,8 +271,7 @@ void handleGame(const uint8_t* payload, unsigned int length) {
   ledState[0] = (result == 1); ledState[1] = (result == 0); ledState[2] = (result == 2);
   for (int i = 0; i < 3; i++) digitalWrite(LED_PINS[i], ledState[i] ? HIGH : LOW);
   drawScreen();
-  Serial.printf("[GAME] result=%s score=%d-%d over=%d leds=%d%d%d
-", rs, score[0], score[1], over, ledState[0], ledState[1], ledState[2]);
+  Serial.printf("[GAME] result=%s score=%d-%d over=%d leds=%d%d%d\n", rs, score[0], score[1], over, ledState[0], ledState[1], ledState[2]);
   publishStatus("game");
 }
 
