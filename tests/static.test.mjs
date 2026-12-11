@@ -66,3 +66,17 @@ test('vercel.json publie web-app/ sans build (sinon 404 à la racine du dépôt)
   assert.equal(v.buildCommand, null);
   assert.ok(readFileSync(new URL('../web-app/index.html', import.meta.url), 'utf8').length > 1000);
 });
+
+test('page Pierre-Feuille-Ciseaux : CSP, aucun style en ligne, ids utilisés par le script, liens dans les deux sens', () => {
+  const html = read('rps.html');
+  const js = read('js/rpsApp.js');
+  assert.match(html, /Content-Security-Policy/);
+  assert.doesNotMatch(html, /\sstyle\s*=/i);
+  assert.doesNotMatch(read('css/rps.css'), /@import|url\(\s*['"]?https?:/);
+  for (const id of new Set([...js.matchAll(/\$\('([a-z0-9-]+)'\)/g)].map((m) => m[1]))) assert.match(html, new RegExp('id="' + id + '"'), 'id manquant : ' + id);
+  for (const m of ['ROCK', 'PAPER', 'SCISSORS']) assert.match(html, new RegExp('id="m-' + m + '"'));
+  assert.match(html, /name="mode"[^>]*value="impossible"/);
+  assert.match(html, /href="index\.html"/);
+  assert.match(read('index.html'), /href="rps\.html"/);
+  assert.doesNotMatch(js, /innerHTML|eval\(|publish|mqtt/i, "la page jeu n'envoie rien et n'injecte pas de HTML");
+});

@@ -78,3 +78,6 @@ Page https://mohamedademm.github.io/smart-hand-iot/ + ESP32 simulé Wokwi (firmw
 | Changement de salle | 4 valeurs invalides refusées avec message ; salle valide recharge la page avec `?room=` |
 | Caméra, calibrage, test de précision, poses | NON testés (autorisation caméra à accorder par l'utilisateur) |
 | Disposition téléphone | NON vérifiée (redimensionnement de fenêtre sans effet) |
+
+## Page Pierre-Feuille-Ciseaux (2026-12-11)
+Boutons : mode impossible 0-3 (robot gagne tout) ; mode normal parties à égalités et victoires des deux côtés, empreinte vérifiée à chaque manche. Caméra : non essayée (aucune caméra côté Windows). Voir PLAN-PIERRE-FEUILLE-CISEAUX.md §5.

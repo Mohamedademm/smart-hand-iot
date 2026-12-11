@@ -98,3 +98,6 @@ Calibrage : dans la page, ouvrez « Calibrage de la main », cliquez sur « Cali
 ## Limites connues
 
 Précision de comptage non validée sur de vraies mains (seuils de départ à calibrer) ; broker public ; compilation Wokwi gratuite parfois lente ; téléphone : HTTPS requis.
+
+## Pierre-Feuille-Ciseaux
+Page `web-app/rps.html` : jouez contre un robot avec la main (caméra) ou les boutons / touches P, F, C. Mode normal (robot équitable, empreinte SHA-256 vérifiable) et mode impossible (le robot joue après vous et gagne toujours). Plan et résultats : [documentation/PLAN-PIERRE-FEUILLE-CISEAUX.md](documentation/PLAN-PIERRE-FEUILLE-CISEAUX.md).
