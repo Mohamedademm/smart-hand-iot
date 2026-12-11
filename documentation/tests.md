@@ -65,3 +65,16 @@ Firmware compilé sur wokwi.com (bibliothèques épinglées) et démarré (broke
 | 3 doigts + `VICTORY` (seq 9002) | `[REJECT] bad_pose (83 octets)` |
 | 2 doigts + `VICTORY` (seq 9003) | `[APPLY] fingers=2 ... leds=010 seq=9003`, OLED « VICTOIRE » |
 Prouvé : compilation, application des poses valides sans changer les LED, rejet `bad_pose`. Non prouvé : poses reconnues sur une vraie main, échange complet page → ESP32 → page avec pose, broker privé (L8).
+
+## Parcours visiteur sur la page publiée, 2026-12-11 (Chrome, sans caméra)
+Page https://mohamedademm.github.io/smart-hand-iot/ + ESP32 simulé Wokwi (firmware avec pose, broker public).
+| Fonction | Résultat |
+|---|---|
+| Chargement, titre, langue `fr`, un seul `h1`, CSP, labels, zones `aria-live` | OK, aucune erreur en console |
+| « Se connecter » MQTT | « MQTT : connecté », ESP32 « en ligne » |
+| Boutons de test 1, 3, 5, 0 (page → broker → ESP32 → état renvoyé) | LED 100, 001, 111, 000 affichées dans la page |
+| 14 messages invalides | 14 refus, motifs exacts, compteur « Messages refusés » = 14, LED inchangées |
+| Formulaire « Broker privé » | hôte hors `.hivemq.cloud` et identifiant vide refusés, rien enregistré |
+| Changement de salle | 4 valeurs invalides refusées avec message ; salle valide recharge la page avec `?room=` |
+| Caméra, calibrage, test de précision, poses | NON testés (autorisation caméra à accorder par l'utilisateur) |
+| Disposition téléphone | NON vérifiée (redimensionnement de fenêtre sans effet) |
