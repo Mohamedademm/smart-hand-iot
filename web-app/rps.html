@@ -85,6 +85,11 @@
           <span class="mode-name">Mode normal</span>
           <span class="mode-desc">Le robot choisit son coup <strong>avant vous</strong>. Une empreinte numérique le prouve.</span>
         </label>
+        <label class="mode-card" for="mode-adaptive">
+          <input id="mode-adaptive" class="mode-input" type="radio" name="mode" value="adaptive">
+          <span class="mode-name">Mode adaptatif</span>
+          <span class="mode-desc">Le robot joue <strong>avant vous</strong> mais apprend vos habitudes. Honnête, mais plus malin.</span>
+        </label>
         <label class="mode-card mode-card-hard" for="mode-impossible">
           <input id="mode-impossible" class="mode-input" type="radio" name="mode" value="impossible">
           <span class="mode-name">Mode impossible</span>
@@ -92,6 +97,14 @@
         </label>
       </fieldset>
       <p id="mode-note" class="note" role="status"></p>
+      <div class="settings">
+        <label class="field-inline" for="set-speed">Décompte
+          <select id="set-speed"><option value="fast">Rapide</option><option value="normal" selected>Normal</option><option value="slow">Lent</option></select>
+        </label>
+        <label class="field-inline" for="set-target">Premier à
+          <select id="set-target"><option value="3" selected>3 manches</option><option value="5">5 manches</option><option value="7">7 manches</option></select>
+        </label>
+      </div>
     </section>
 
     <!-- Tableau des scores -->
@@ -166,7 +179,7 @@
         </div>
       </div>
 
-      <div id="timer-bar" class="timer-bar" data-run="false" aria-hidden="true"><span class="timer-fill"></span></div>
+      <div id="timer-bar" class="timer-bar" data-run="false" data-speed="normal" aria-hidden="true"><span class="timer-fill"></span></div>
       <p id="camera-status" class="status-line" data-level="idle"><span id="camera-status-text">Caméra arrêtée.</span></p>
       <div id="camera-alert" role="alert"></div>
 
@@ -203,6 +216,7 @@
       <h2 id="h-stats" class="panel-title">Vos statistiques</h2>
       <dl class="stat-list">
         <div><dt>Mode normal</dt><dd id="stat-normal">0 victoire sur 0 partie</dd></div>
+        <div><dt>Mode adaptatif</dt><dd id="stat-adaptive">0 victoire sur 0 partie</dd></div>
         <div><dt>Mode impossible</dt><dd id="stat-impossible">0 victoire sur 0 partie</dd></div>
         <div><dt>Meilleure série de victoires</dt><dd id="stat-streak">0</dd></div>
       </dl>
@@ -214,8 +228,9 @@
       <h2 id="h-rules" class="panel-title">Règles</h2>
       <ul class="rules-list">
         <li>La pierre écrase les ciseaux, les ciseaux coupent la feuille, la feuille enveloppe la pierre.</li>
-        <li>Le premier à 3 manches gagne la partie. Une égalité ou un geste illisible rejoue la manche.</li>
+        <li>Le premier à 3, 5 ou 7 manches (réglable) gagne la partie. Une égalité ou un geste illisible rejoue la manche.</li>
         <li><strong>Mode normal :</strong> le robot tire son coup au hasard et l’engage avant vous. Rien ne dépend de votre coup.</li>
+        <li><strong>Mode adaptatif :</strong> le robot s’engage aussi avant vous, mais il observe vos coups passés et joue plus souvent ce qui bat votre coup favori. Il ne voit jamais le coup en cours.</li>
         <li><strong>Mode impossible :</strong> le robot attend de voir votre coup, puis joue celui qui le bat. Un geste illisible lui donne la manche. Il ne peut donc pas perdre.</li>
       </ul>
     </section>

@@ -203,3 +203,9 @@
 /* ----- Main du robot qui pompe pendant le décompte ----- */
 .move-card[data-shake="true"] .move-icon { animation: robot-pump 0.7s ease-in-out infinite; transform-origin: 50% 90%; }
 @keyframes robot-pump { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-0.9rem) rotate(4deg); } }
+
+.settings { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+.field-inline { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.field-inline select { min-height: var(--tap); padding: 0 0.75rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; }
+.timer-bar[data-speed="fast"][data-run="true"] .timer-fill { animation-duration: 2.4s; }
+.timer-bar[data-speed="slow"][data-run="true"] .timer-fill { animation-duration: 3.9s; }

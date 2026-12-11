@@ -3,7 +3,7 @@
 
 export const MOVES = Object.freeze(['ROCK', 'PAPER', 'SCISSORS']);
 export const MOVE_LABEL = Object.freeze({ ROCK: 'Pierre', PAPER: 'Feuille', SCISSORS: 'Ciseaux' });
-export const MODES = Object.freeze({ normal: 'Mode normal', impossible: 'Mode impossible' });
+export const MODES = Object.freeze({ normal: 'Mode normal', adaptive: 'Mode adaptatif', impossible: 'Mode impossible' });
 
 const BEATS = Object.freeze({ ROCK: 'SCISSORS', PAPER: 'ROCK', SCISSORS: 'PAPER' }); // clé bat valeur
 const COUNTER = Object.freeze({ ROCK: 'PAPER', PAPER: 'SCISSORS', SCISSORS: 'ROCK' }); // coup qui bat la clé
@@ -74,6 +74,21 @@ export async function verifyCommit({ move, nonce, hash }, { subtle = globalThis.
   return (await sha256(`${move}:${nonce}`, subtle)) === hash;
 }
 
+// ---- mode adaptatif : le robot apprend vos habitudes (jamais votre coup en cours) ----------
+/**
+ * Coup du robot d'après l'HISTORIQUE des coups passés du joueur : s'il en a au moins 3, il joue le coup qui bat votre coup
+ * le plus fréquent avec une probabilité de 0,6, sinon il tire au hasard. Il est engagé (empreinte) avant votre coup : il ne triche pas.
+ */
+export function adaptiveMove(history, rng = globalThis.crypto) {
+  const past = (history ?? []).filter(isMove);
+  if (past.length < 3 || randomInt(100, rng) >= 60) return randomMove(rng);
+  const tally = { ROCK: 0, PAPER: 0, SCISSORS: 0 };
+  for (const m of past) tally[m] += 1;
+  const top = MOVES.reduce((a, b) => (tally[b] > tally[a] ? b : a));
+  const tied = MOVES.filter((m) => tally[m] === tally[top]);
+  return tied.length > 1 ? randomMove(rng) : COUNTER[top];
+}
+
 // ---- le robot -------------------------------------------------------------------------
 /** Mode impossible : coup qui bat celui du joueur ; coup illisible = forfait. */
 export const impossibleMove = (playerMove) => (isMove(playerMove) ? COUNTER[playerMove] : null);
@@ -114,10 +129,10 @@ export function createMatch({ target = 3 } = {}) {
 }
 
 // ---- statistiques locales -------------------------------------------------------------
-export const emptyStats = () => ({ normal: { played: 0, won: 0 }, impossible: { played: 0, won: 0 }, bestStreak: 0, streak: 0 });
+export const emptyStats = () => ({ normal: { played: 0, won: 0 }, adaptive: { played: 0, won: 0 }, impossible: { played: 0, won: 0 }, bestStreak: 0, streak: 0 });
 
 export function updateStats(stats, { mode, winner: w }) {
-  const s = { ...emptyStats(), ...stats, normal: { ...emptyStats().normal, ...stats?.normal }, impossible: { ...emptyStats().impossible, ...stats?.impossible } };
+  const s = { ...emptyStats(), ...stats, normal: { ...emptyStats().normal, ...stats?.normal }, adaptive: { ...emptyStats().adaptive, ...stats?.adaptive }, impossible: { ...emptyStats().impossible, ...stats?.impossible } };
   if (!s[mode]) return s;
   s[mode].played += 1;
   if (w === 'player') { s[mode].won += 1; s.streak += 1; s.bestStreak = Math.max(s.bestStreak, s.streak); } else s.streak = 0;
@@ -129,5 +144,5 @@ export function loadStats(store) {
   try { const v = JSON.parse(store.getItem(KEY)); return v && typeof v === 'object' ? updateStats(v, { mode: 'none' }) : emptyStats(); } catch { return emptyStats(); }
 }
 export function saveStats(store, stats) { try { store.setItem(KEY, JSON.stringify(stats)); return true; } catch { return false; } }
-export function loadMode(store) { try { const m = store.getItem('smart-hand.rps.mode'); return m === 'impossible' ? 'impossible' : 'normal'; } catch { return 'normal'; } }
-export function saveMode(store, mode) { try { store.setItem('smart-hand.rps.mode', mode === 'impossible' ? 'impossible' : 'normal'); } catch { /* stockage indisponible */ } }
+export function loadMode(store) { try { const m = store.getItem('smart-hand.rps.mode'); return m === 'impossible' || m === 'adaptive' ? m : 'normal'; } catch { return 'normal'; } }
+export function saveMode(store, mode) { try { store.setItem('smart-hand.rps.mode', mode === 'impossible' || mode === 'adaptive' ? mode : 'normal'); } catch { /* stockage indisponible */ } }

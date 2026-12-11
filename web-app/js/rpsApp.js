@@ -4,18 +4,20 @@ import './pwa.js';
 import { createCamera } from './camera.js';
 import { createHandDetector } from './handDetection.js';
 import { analyzeHand, toIsotropic } from './gestureRecognition.js';
+import { loadSettings, saveSettings, SPEEDS } from './rps/settings.js';
 import { createSound, loadSound, saveSound } from './rps/sound.js';
+import { assessFraming, meanLuma } from './quality.js';
 import { loadCalibration } from './calibration.js';
 import {
-  MOVE_LABEL, MODES, randomMove, commitMove, verifyCommit, resolveRound, readMove, moveFromFingers, createMatch,
+  MOVE_LABEL, MODES, randomMove, adaptiveMove, commitMove, verifyCommit, resolveRound, readMove, moveFromFingers, createMatch,
   loadStats, saveStats, updateStats, loadMode, saveMode, emptyStats, isMove,
 } from './rps/game.js';
 
 const $ = (id) => document.getElementById(id);
 const store = (() => { try { return window.localStorage; } catch { return null; } })();
-const TARGET = 3;
+let settings = store ? loadSettings(store) : { speed: 'normal', target: 3 };
+let TARGET = settings.target;
 const COUNTDOWN = ['3', '2', '1', 'Hop !'];
-const STEP_MS = 700;
 const PAUSE_MS = 2400; // pause entre deux manches automatiques
 const WINDOW_MS = 900;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -82,6 +84,7 @@ function renderScore() {
 function renderStats() {
   const f = (m) => `${plural(m.won, 'victoire')} sur ${plural(m.played, 'partie')}`;
   $('stat-normal').textContent = f(stats.normal);
+  $('stat-adaptive').textContent = f(stats.adaptive);
   $('stat-impossible').textContent = f(stats.impossible);
   $('stat-streak').textContent = String(stats.bestStreak);
 }
@@ -90,10 +93,12 @@ function renderMode() {
   radios.forEach((r) => { r.checked = r.value === mode; });
   el.modeNote.textContent = mode === 'impossible'
     ? 'Le robot joue après vous et choisit le coup qui vous bat. Vous ne pouvez pas gagner : c’est le but de ce mode.'
-    : 'Le robot a déjà choisi son coup (empreinte affichée dans « Preuve d’équité »). Vos chances : un tiers chacun.';
+    : mode === 'adaptive'
+      ? 'Le robot s’engage avant vous, mais il observe vos coups passés. Variez votre jeu pour le battre.'
+      : 'Le robot a déjà choisi son coup (empreinte affichée dans « Preuve d’équité »). Vos chances : un tiers chacun.';
   el.proofText.textContent = mode === 'impossible'
     ? 'Mode impossible : aucune preuve d’équité, le robot triche volontairement en jouant après vous.'
-    : 'Mode normal : à chaque manche, le robot affiche l’empreinte SHA-256 de son coup avant que vous jouiez. Après le coup, la page la recalcule pour vérifier qu’il n’a pas changé d’avis.';
+    : 'Mode ' + (mode === 'adaptive' ? 'adaptatif' : 'normal') + ' : à chaque manche, le robot affiche l’empreinte SHA-256 de son coup avant que vous jouiez. Après le coup, la page la recalcule pour vérifier qu’il n’a pas changé d’avis.';
   mood(mode === 'impossible' ? 'cheat' : 'idle');
   robotSays(mode === 'impossible' ? 'Vous ne me battrez pas.' : 'Prêt quand vous l’êtes.');
 }
@@ -106,6 +111,7 @@ function setBusy(b) {
   busy = b;
   buttons.forEach((x) => { x.disabled = b || match.state.over; });
   radios.forEach((r) => { r.disabled = b; });
+  $('set-speed').disabled = b; $('set-target').disabled = b;
   el.btnPlayCam.disabled = !cameraActive || !detectorReady;
 }
 
@@ -126,9 +132,9 @@ function addHistory(round, n) {
 async function prepareRobot() {
   showMove('robot', null); showMove('player', null);
   resetProof();
-  if (mode === 'normal') {
+  if (mode !== 'impossible') {
     mood('think');
-    committed = await commitMove(randomMove());
+    committed = await commitMove(mode === 'adaptive' ? adaptiveMove(match.state.rounds.map((r) => r.playerMove)) : randomMove());
     el.proofHash.textContent = committed.hash;
     robotSays('J’ai choisi. L’empreinte est affichée.');
   } else {
@@ -155,7 +161,7 @@ async function playRound(getPlayerMove) {
 async function reveal(playerMove) {
   const res = resolveRound({ mode, playerMove, committedMove: committed?.move });
   showMove('player', playerMove, { text: playerMove ? MOVE_LABEL[playerMove] : 'Illisible' });
-  if (mode === 'normal' && committed) {
+  if (mode !== 'impossible' && committed) {
     el.proofReveal.textContent = `${committed.move} · clé ${committed.nonce}`;
     const ok = await verifyCommit(committed);
     el.proofCheck.textContent = ok ? 'Vérifié : le coup n’a pas changé.' : 'ÉCHEC : l’empreinte ne correspond pas.';
@@ -248,6 +254,16 @@ el.btnCam.addEventListener('click', async () => {
 });
 
 let recording = false;
+// Luminosité : image réduite 16 x 12 échantillonnée toutes les 600 ms.
+const lumaCanvas = document.createElement('canvas'); lumaCanvas.width = 16; lumaCanvas.height = 12;
+let lumaAt = 0; let lumaValue = null;
+function sampleLuma() {
+  const now = performance.now();
+  if (now - lumaAt < 600) return lumaValue;
+  lumaAt = now;
+  try { const c = lumaCanvas.getContext('2d', { willReadFrequently: true }); c.drawImage(el.video, 0, 0, 16, 12); lumaValue = meanLuma(c.getImageData(0, 0, 16, 12).data); } catch { lumaValue = null; }
+  return lumaValue;
+}
 // Détection en continu pendant le décompte (aperçu en direct) ; seules les images après « Hop ! » servent à lire le coup.
 function startWindow() {
   const gen = ++loopGen; collecting = []; recording = false;
@@ -255,10 +271,10 @@ function startWindow() {
     if (gen !== loopGen || !collecting) return;
     const f = () => {
       if (gen !== loopGen || !collecting) return;
-      let count = null; let seen = false;
+      let count = null; let seen = false; let lm = null;
       if (el.video.readyState >= 2 && detector.state === 'ready') {
         const res = detector.detect(el.video, performance.now());
-        seen = res.detected;
+        seen = res.detected; lm = res.detected ? res.landmarks : null;
         if (res.detected) {
           try {
             const pts = res.worldLandmarks ?? toIsotropic(res.landmarks, el.video.videoWidth, el.video.videoHeight);
@@ -267,6 +283,8 @@ function startWindow() {
         }
         if (recording) collecting.push(count);
         const m = (liveMove(count));
+        const q = assessFraming({ landmarks: lm, luma: sampleLuma(), aspect: (el.video.videoWidth || 4) / (el.video.videoHeight || 3) });
+        el.camText.textContent = q.ok ? 'Caméra active. Cadrage correct.' : q.message;
         $('player-move-text').textContent = !seen ? 'Je ne vois pas votre main' : m ? 'Je vois : ' + MOVE_LABEL[m] : 'Je vois votre main…';
       }
       step();
@@ -282,7 +300,7 @@ function cameraMove() {
   return async () => {
     showMove('robot', 'ROCK', { text: 'Le robot s’apprête…' }); shake(true);
     startWindow();
-    for (let i = 0; i < 3; i += 1) { say(COUNTDOWN[i], 'count'); sound.play('tick'); await wait(reduced ? 300 : STEP_MS); }
+    for (let i = 0; i < 3; i += 1) { say(COUNTDOWN[i], 'count'); sound.play('tick'); await wait(reduced ? 300 : SPEEDS[settings.speed]); }
     say(COUNTDOWN[3], 'count'); sound.play('go'); shake(false);
     recording = true; await wait(WINDOW_MS);
     const counts = collecting ?? []; collecting = null; recording = false; loopGen += 1;
@@ -319,8 +337,18 @@ radios.forEach((r) => r.addEventListener('change', () => {
   if (!r.checked || busy) return;
   mode = r.value; if (store) saveMode(store, mode);
   newMatch();
-  say(mode === 'impossible' ? 'Mode impossible : le robot triche et gagne toujours.' : 'Mode normal : le robot joue équitablement.', mode === 'impossible' ? 'lose' : 'idle');
+  say(mode === 'impossible' ? 'Mode impossible : le robot triche et gagne toujours.' : mode === 'adaptive' ? 'Mode adaptatif : le robot apprend vos habitudes.' : 'Mode normal : le robot joue équitablement.', mode === 'impossible' ? 'lose' : 'idle');
 }));
+const setSpeed = $('set-speed'); const setTarget = $('set-target');
+setSpeed.value = settings.speed; setTarget.value = String(settings.target);
+$('timer-bar').dataset.speed = settings.speed;
+function applySettings() {
+  settings = { speed: setSpeed.value, target: Number(setTarget.value) };
+  if (store) saveSettings(store, settings);
+  $('timer-bar').dataset.speed = settings.speed;
+  if (settings.target !== TARGET) { TARGET = settings.target; newMatch(); }
+}
+setSpeed.addEventListener('change', applySettings); setTarget.addEventListener('change', applySettings);
 $('btn-new-match').addEventListener('click', () => { newMatch(); if (auto && cameraActive && detectorReady) autoLoop(); });
 const btnSound = $('btn-sound');
 const renderSound = () => { btnSound.textContent = sound.enabled ? 'Son : activé' : 'Son : coupé'; btnSound.setAttribute('aria-pressed', String(sound.enabled)); };

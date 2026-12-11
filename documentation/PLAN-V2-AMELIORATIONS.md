@@ -61,4 +61,7 @@ Constat, preuve (noms des tests rouges sans le correctif puis verts), PASS ou FA
 | A1 | **Fait** | `moveFromFingers` : test « doigts sans le pouce : 16 combinaisons, le pouce ne change rien » ; page branchée. Non prouvé sur main réelle |
 | D1 | **Fait** | `tests/pwa.test.mjs` (3 tests : manifeste, liste de cache complète, enregistrement) ; Chrome : service worker actif, 27 fichiers en cache, jeu aux boutons OK, aucune erreur console. Hors ligne réel et installation non essayés |
 | D2 | **Fait** (mesuré) | Contrastes ≥ 4,5:1 dans les deux thèmes ([ACCESSIBILITE.md](ACCESSIBILITE.md)) ; test statique Open Graph/langue/titre. Lecteur d'écran et image d'aperçu : non prouvés |
-| A2, B1, C1, B2, B3, A3, C2, D3, E | à faire | – |
+| A2 | **Fait** (page jeu) | `tests/quality.test.mjs` (4 tests : largeur de paume, bords, luminosité, priorité des verdicts) ; message de cadrage affiché pendant le décompte. Non prouvé à la caméra ; pas encore branché sur la page principale |
+| B1 | **Fait** | `tests/rps-settings.test.mjs` (4 tests) : réglages bornés et mémorisés ; mode adaptatif bat un joueur qui répète pierre (> 60 %) et reste autour de 50 % face à un joueur aléatoire ; Chrome : parties en 5 manches, empreinte « Vérifié » en mode adaptatif, aucune erreur console |
+| C1 | **Reporté** (décision de périmètre) | Demande une extension du contrat MQTT 1.2, du firmware, du chargement MQTT.js et de la CSP sur la page du jeu, et une preuve sous Wokwi : lot à part, non commencé |
+| B2, B3, A3, C2, D3, E | à faire | – |

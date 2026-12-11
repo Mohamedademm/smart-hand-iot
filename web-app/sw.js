@@ -7,7 +7,7 @@ const FILES = [
   './css/style.css', './css/rps.css',
   './js/accuracy.js', './js/app.js', './js/brokerSettings.js', './js/calibration.js', './js/camera.js', './js/config.js',
   './js/gestureRecognition.js', './js/handDetection.js', './js/handGraphic.js', './js/messages.js', './js/mqtt.js',
-  './js/noTelemetry.js', './js/pwa.js', './js/rps/game.js', './js/rps/sound.js', './js/rpsApp.js', './js/stabilizer.js',
+  './js/noTelemetry.js', './js/pwa.js', './js/quality.js', './js/rps/game.js', './js/rps/settings.js', './js/rps/sound.js', './js/rpsApp.js', './js/stabilizer.js',
   './js/testPayloads.js', './js/timeline.js', './js/ui.js',
 ];
 
