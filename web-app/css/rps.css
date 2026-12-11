@@ -199,3 +199,7 @@
 @keyframes timer-run { from { width: 0; } to { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .timer-bar[data-run="true"] .timer-fill { animation: none; width: 100%; } }
 .round-banner[data-level="count"] { font-size: 2.25rem; min-height: 4.5rem; font-variant-numeric: tabular-nums; }
+
+/* ----- Main du robot qui pompe pendant le décompte ----- */
+.move-card[data-shake="true"] .move-icon { animation: robot-pump 0.7s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes robot-pump { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-0.9rem) rotate(4deg); } }

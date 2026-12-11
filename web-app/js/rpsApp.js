@@ -3,6 +3,7 @@ import './noTelemetry.js';
 import { createCamera } from './camera.js';
 import { createHandDetector } from './handDetection.js';
 import { analyzeHand, toIsotropic } from './gestureRecognition.js';
+import { createSound, loadSound, saveSound } from './rps/sound.js';
 import { loadCalibration } from './calibration.js';
 import {
   MOVE_LABEL, MODES, randomMove, commitMove, verifyCommit, resolveRound, readMove, createMatch,
@@ -43,6 +44,9 @@ let auto = false; // enchaînement automatique des manches à la caméra
 let autoRunning = false;
 let thresholds = store ? loadCalibration(store) : null;
 const detector = createHandDetector();
+const sound = createSound({ enabled: store ? loadSound(store) : true });
+const robotCard = () => $('robot-move-icon').closest('.move-card');
+const shake = (on) => { robotCard().dataset.shake = String(on); };
 
 // ---- affichage ------------------------------------------------------------------------
 const say = (text, level = 'idle') => { el.banner.textContent = text; el.banner.dataset.level = level; };
@@ -169,6 +173,7 @@ async function reveal(playerMove) {
   addHistory(s.rounds[n - 1], n);
   renderScore();
 
+  sound.play({ player: 'win', robot: 'lose', draw: 'draw', void: 'draw' }[res.outcome]); sound.buzz(res.outcome === 'player' ? [60, 40, 60] : 120);
   if (res.outcome === 'player') { say('Vous gagnez la manche !', 'win'); mood('lose'); robotSays('Bien joué… cette fois.'); }
   else if (res.outcome === 'robot') {
     say(mode === 'impossible' ? `Le robot gagne : ${res.reason}.` : 'Le robot gagne la manche.', 'lose'); mood('win');
@@ -204,7 +209,7 @@ function newMatch() {
 }
 
 // ---- coup choisi au bouton ou au clavier ---------------------------------------------
-const byButton = (move) => playRound(async () => { say('Hop !', 'count'); await wait(reduced ? 0 : 250); return move; });
+const byButton = (move) => playRound(async () => { say('Hop !', 'count'); sound.play('go'); await wait(reduced ? 0 : 250); return move; });
 buttons.forEach((b) => b.addEventListener('click', () => byButton(b.dataset.move)));
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -266,8 +271,9 @@ function startWindow() {
 const timerBar = $('timer-bar');
 function cameraMove() {
   return async () => {
-    for (let i = 0; i < 3; i += 1) { say(COUNTDOWN[i], 'count'); await wait(reduced ? 300 : STEP_MS); }
-    say(COUNTDOWN[3], 'count');
+    showMove('robot', 'ROCK', { text: 'Le robot s’apprête…' }); shake(true);
+    for (let i = 0; i < 3; i += 1) { say(COUNTDOWN[i], 'count'); sound.play('tick'); await wait(reduced ? 300 : STEP_MS); }
+    say(COUNTDOWN[3], 'count'); sound.play('go'); shake(false);
     startWindow(); await wait(WINDOW_MS);
     const counts = collecting ?? []; collecting = null; loopGen += 1;
     if (!counts.some((c) => c !== null)) say('Aucune main vue : placez-la devant la caméra.', 'draw');
@@ -305,7 +311,11 @@ radios.forEach((r) => r.addEventListener('change', () => {
   newMatch();
   say(mode === 'impossible' ? 'Mode impossible : le robot triche et gagne toujours.' : 'Mode normal : le robot joue équitablement.', mode === 'impossible' ? 'lose' : 'idle');
 }));
-$('btn-new-match').addEventListener('click', newMatch);
+$('btn-new-match').addEventListener('click', () => { newMatch(); if (auto && cameraActive && detectorReady) autoLoop(); });
+const btnSound = $('btn-sound');
+const renderSound = () => { btnSound.textContent = sound.enabled ? 'Son : activé' : 'Son : coupé'; btnSound.setAttribute('aria-pressed', String(sound.enabled)); };
+btnSound.addEventListener('click', () => { sound.enabled = !sound.enabled; if (store) saveSound(store, sound.enabled); renderSound(); sound.play('go'); });
+renderSound();
 $('btn-reset-stats').addEventListener('click', () => { stats = emptyStats(); if (store) saveStats(store, stats); renderStats(); });
 window.addEventListener('pagehide', () => { try { camera.stop(); } catch { /* déjà arrêtée */ } });
 window.addEventListener('error', (e) => { el.errors.textContent = `Erreur : ${e.message}`; });
