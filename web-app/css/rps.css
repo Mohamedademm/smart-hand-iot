@@ -209,3 +209,8 @@
 .field-inline select { min-height: var(--tap); padding: 0 0.75rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; }
 .timer-bar[data-speed="fast"][data-run="true"] .timer-fill { animation-duration: 2.4s; }
 .timer-bar[data-speed="slow"][data-run="true"] .timer-fill { animation-duration: 3.9s; }
+
+.rps-esp32 { grid-area: auto; }
+.check-inline { display: flex; align-items: center; gap: 0.625rem; font-weight: 600; min-height: var(--tap); cursor: pointer; }
+.check-inline input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+@media (min-width: 48rem) { .rps-esp32 { grid-column: 1 / -1; } }

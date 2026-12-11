@@ -64,3 +64,28 @@ export function parseStatusMessage(input) {
     },
   };
 }
+
+// ---- Message de jeu (CONTRAT-MQTT.md §3b, v1.2) : web -> ESP32, sujet .../game ----
+export const GAME_RESULTS = Object.freeze(['win', 'lose', 'draw']);
+
+export function buildGameMessage({ result, score, over = false, seq, now = Date.now() }) {
+  if (!GAME_RESULTS.includes(result)) throw new RangeError('result doit être win, lose ou draw');
+  if (!Array.isArray(score) || score.length !== 2 || !score.every((n) => Number.isInteger(n) && n >= 0 && n <= 99)) throw new RangeError('score : deux entiers de 0 à 99');
+  const msg = { result, score: [score[0], score[1]], over: Boolean(over) };
+  if (Number.isInteger(seq) && seq >= 0) msg.seq = seq;
+  msg.ts = now;
+  return JSON.stringify(msg);
+}
+
+/** Mêmes codes de rejet que le firmware : too_big, bad_json, not_object, bad_result, bad_score, bad_over, bad_seq. */
+export function validateGameMessage(input) {
+  const parsed = toObject(input);
+  if (parsed.reason) return { ok: false, reason: parsed.reason };
+  const v = parsed.value;
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return { ok: false, reason: 'not_object' };
+  if (typeof v.result !== 'string' || !GAME_RESULTS.includes(v.result)) return { ok: false, reason: 'bad_result' };
+  if (!Array.isArray(v.score) || v.score.length !== 2 || !v.score.every((n) => Number.isInteger(n) && n >= 0 && n <= 99)) return { ok: false, reason: 'bad_score' };
+  if ('over' in v && typeof v.over !== 'boolean') return { ok: false, reason: 'bad_over' };
+  if ('seq' in v && !(Number.isInteger(v.seq) && v.seq >= 0 && v.seq <= MAX_SEQ)) return { ok: false, reason: 'bad_seq' };
+  return { ok: true, value: v };
+}

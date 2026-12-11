@@ -1,6 +1,6 @@
 # Contrat de communication — Smart Hand Gesture Recognition – IoT
 
-Version 1.1 (champ facultatif `pose`) · 2026-11-29 · **Source de vérité commune** à l'application web (JavaScript) et à l'ESP32 (C++). Toute modification passe par Boss et met à jour ce fichier, `web-app/js/{config,messages}.js`, `esp32/sketch.ino` et `tools/`.
+Version 1.2 (sujet facultatif `game`, résultat de manche du jeu Pierre-Feuille-Ciseaux ; 1.1 : champ facultatif `pose`) · 2026-12-11 · **Source de vérité commune** à l'application web (JavaScript) et à l'ESP32 (C++). Toute modification passe par Boss et met à jour ce fichier, `web-app/js/{config,messages}.js`, `esp32/sketch.ino` et `tools/`.
 
 ## 1. Transport
 
@@ -21,6 +21,7 @@ La **salle** (`ROOM`) est un identifiant aléatoire de 16 caractères hexadécim
 | Sujet | Sens | QoS | Retain | Contenu |
 |---|---|---|---|---|
 | `smart-hand/<ROOM>/gesture` | web → ESP32 | 0 | non | commande de geste (§3) |
+| `smart-hand/<ROOM>/game` | web → ESP32 | 0 | non | résultat d'une manche du jeu (§3b), **facultatif**, désactivé par défaut côté page |
 | `smart-hand/<ROOM>/status` | ESP32 → web | 0 (limite PubSubClient) ; testament en QoS 1 | **oui** | état de l'ESP32 (§4) |
 
 > Écart assumé au CDC §7.2 (`smart-hand/gesture`, « par exemple ») : le CDC §8 exige des sujets difficiles à deviner sur un broker public, d'où le segment `<ROOM>`. Les noms de fin (`gesture`, `status`) sont ceux du CDC.
@@ -58,6 +59,22 @@ Table LED = lecture **littérale** du CDC §7.1 (chaque geste définit l'état c
 - Publier dès qu'un **nouveau geste est confirmé** (filtre temporel) et dès la connexion MQTT si un geste est déjà confirmé.
 - **Rafraîchir** le geste courant toutes les 2 s tant que la main est présente (répare une perte QoS 0, permet à un ESP32 démarré plus tard de se synchroniser). Ce n'est pas une « nouvelle commande ».
 - **Ne rien publier** quand aucune main n'est détectée (CDC §3 et §4). Les LED conservent donc le dernier état commandé.
+
+## 3b. Message de jeu (web → ESP32), v1.2
+
+```json
+{"result":"win","score":[2,1],"over":false,"seq":7,"ts":1764412345678}
+```
+
+| Champ | Type | Obligatoire | Règle |
+|---|---|---|---|
+| `result` | chaîne | oui | `win` (le joueur gagne la manche), `lose` (le robot gagne), `draw` (égalité ou geste illisible) ; sinon rejet `bad_result` |
+| `score` | tableau de 2 entiers 0..99 | oui | [points du joueur, points du robot] ; sinon rejet `bad_score` |
+| `over` | booléen | non | `true` : la partie est terminée ; autre type : rejet `bad_over` |
+| `seq` | entier ≥ 0 | non | compteur d'envoi ; autre valeur : rejet `bad_seq` |
+| `ts` | entier | non | informatif |
+
+Effet sur l'ESP32 pendant 5 s : **LED 1 (verte) = victoire du joueur, LED 2 = égalité, LED 3 (rouge) = victoire du robot** ; l'OLED affiche « GAGNE ! », « PERDU » ou « EGALITE », le score, et « PARTIE TERMINEE » si `over`. Au bout de 5 s, les LED et l'écran reviennent au dernier geste reçu (ou s'éteignent s'il n'y en a pas). L'ESP32 publie `event:"game"` puis `event:"game_end"` sur le sujet d'état (`leds` reflète l'état courant). Mêmes limites que le message de geste : 256 octets, 10 messages par seconde (`rate`), codes de rejet `too_big`, `bad_json`, `not_object` en plus de ceux du tableau.
 
 ## 4. Message d'état (ESP32 → web)
 

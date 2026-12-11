@@ -78,7 +78,9 @@ test('page Pierre-Feuille-Ciseaux : CSP, aucun style en ligne, ids utilisés par
   assert.match(html, /name="mode"[^>]*value="impossible"/);
   assert.match(html, /href="index\.html"/);
   assert.match(read('index.html'), /href="rps\.html"/);
-  assert.doesNotMatch(js, /innerHTML|eval\(|publish|mqtt/i, "la page jeu n'envoie rien et n'injecte pas de HTML");
+  assert.doesNotMatch(js, /innerHTML|eval\(|publish|mqtt/i, "la page jeu ne parle MQTT que via rps/esp32.js et n'injecte pas de HTML");
+  assert.match(js, /chk-esp32/);
+  assert.match(html, /<input id="chk-esp32" type="checkbox">/, "envoi à l'ESP32 désactivé par défaut (case non cochée)");
 });
 
 test('partage et accessibilité : balises Open Graph, langue, titre, lien d’évitement sur les deux pages', () => {

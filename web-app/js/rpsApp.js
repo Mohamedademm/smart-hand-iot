@@ -5,6 +5,7 @@ import { createCamera } from './camera.js';
 import { createHandDetector } from './handDetection.js';
 import { analyzeHand, toIsotropic } from './gestureRecognition.js';
 import { loadSettings, saveSettings, SPEEDS } from './rps/settings.js';
+import { createEsp32Link } from './rps/esp32.js';
 import { createSound, loadSound, saveSound } from './rps/sound.js';
 import { assessFraming, meanLuma } from './quality.js';
 import { loadCalibration } from './calibration.js';
@@ -47,6 +48,14 @@ let auto = false; // enchaînement automatique des manches à la caméra
 let autoRunning = false;
 let thresholds = store ? loadCalibration(store) : null;
 const detector = createHandDetector();
+const params = new URLSearchParams(location.search);
+const esp32 = createEsp32Link({
+  room: /^[0-9a-f]{16}$/.test(params.get('room') ?? '') ? params.get('room') : undefined,
+  onState: (s) => {
+    const t = { connecting: 'Connexion au broker…', reconnecting: s.message ?? 'Reconnexion…', connected: 'Connecté : les résultats sont envoyés à l’ESP32.', failed: s.message ?? 'Connexion impossible.', disconnected: 'Envoi désactivé.' }[s.state];
+    if (t) { $('esp32-status-text').textContent = t; $('esp32-status').dataset.level = { connected: 'ok', failed: 'error', reconnecting: 'warn' }[s.state] ?? 'idle'; }
+  },
+});
 const sound = createSound({ enabled: store ? loadSound(store) : true });
 const robotCard = () => $('robot-move-icon').closest('.move-card');
 const shake = (on) => { robotCard().dataset.shake = String(on); };
@@ -176,6 +185,7 @@ async function reveal(playerMove) {
   if (res.outcome === 'player') card.dataset.result = 'win'; else if (res.outcome === 'robot') card.dataset.result = 'lose';
 
   const s = match.record(res, playerMove);
+  esp32.sendResult(res.outcome, [s.player, s.robot], s.over);
   const n = s.rounds.length;
   addHistory(s.rounds[n - 1], n);
   renderScore();
@@ -355,6 +365,7 @@ const renderSound = () => { btnSound.textContent = sound.enabled ? 'Son : activ�
 btnSound.addEventListener('click', () => { sound.enabled = !sound.enabled; if (store) saveSound(store, sound.enabled); renderSound(); sound.play('go'); });
 renderSound();
 $('btn-reset-stats').addEventListener('click', () => { stats = emptyStats(); if (store) saveStats(store, stats); renderStats(); });
+$('chk-esp32').addEventListener('change', (e) => { if (e.target.checked) { if (!esp32.enable()) e.target.checked = false; } else esp32.disable(); });
 window.addEventListener('pagehide', () => { try { camera.stop(); } catch { /* déjà arrêtée */ } });
 window.addEventListener('error', (e) => { el.errors.textContent = `Erreur : ${e.message}`; });
 

@@ -1,6 +1,6 @@
 // Lien MQTT : connexion WSS, reconnexion contrôlée, publication des gestes, réception de l'état de l'ESP32.
 import { CONFIG, topicsFor } from './config.js';
-import { buildGestureMessage, parseStatusMessage } from './messages.js';
+import { buildGestureMessage, buildGameMessage, parseStatusMessage } from './messages.js';
 
 export function createMqttLink({
   mqtt, url = CONFIG.broker.wsUrl, username, password, room = CONFIG.room, clientId, config = CONFIG.mqtt,
@@ -17,6 +17,7 @@ export function createMqttLink({
   let gen = 0;
   let manual = false;
   let seq = 0;
+  let gameSeq = 0;
 
   const setState = (s, message) => { state = s; onState({ state: s, attempt, maxAttempts: config.maxAttempts, message }); };
   const closeClient = () => { if (client) { try { client.end(true); } catch { /* déjà fermé */ } client = null; } };
@@ -74,6 +75,7 @@ export function createMqttLink({
       return send(topics.gesture, buildGestureMessage({ count, seq: s, session, pose: opts.pose }));
     },
     publishRaw(payload) { return send(topics.gesture, String(payload)); },
+    publishGame(result, score, over = false) { return send(topics.game, buildGameMessage({ result, score, over, seq: gameSeq++ })); },
     get state() { return state; },
     get topics() { return topics; },
   };

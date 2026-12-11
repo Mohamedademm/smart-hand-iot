@@ -41,6 +41,7 @@ PubSubClient mqtt;
 
 char topicGesture[48];
 char topicStatus[48];
+char topicGame[48];
 char clientId[40];
 
 uint8_t ledState[3] = {0, 0, 0};
@@ -48,6 +49,14 @@ int lastFingers = -1;                           // -1 : aucune commande valide r
 int lastPose = 0;                               // 0 : aucune ; 1 : pouce levé ; 2 : victoire
 long lastSeq = -1;                              // -1 : aucun seq reçu
 uint32_t rejectedCount = 0;
+
+// Jeu Pierre-Feuille-Ciseaux (contrat 1.2) : le résultat de la manche s'affiche 5 s, puis le dernier geste revient.
+const unsigned long GAME_SHOW_MS = 5000;
+bool gameActive = false;
+unsigned long gameUntil = 0;
+int gameResult = 0;                             // 1 : gagné, 2 : perdu, 0 : égalité
+int gameScore[2] = {0, 0};
+bool gameOver = false;
 
 unsigned long lastHeartbeat = 0;
 unsigned long lastReconnectTry = 0;
@@ -81,8 +90,21 @@ void drawHand(int count) {
   else oled.drawRoundRect(4, 38, 12, 9, 3, SSD1306_WHITE);
 }
 
+void drawGameScreen() {
+  char buf[16];
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(2); oled.setCursor(4, 4);
+  oled.print(gameResult == 1 ? "GAGNE !" : gameResult == 2 ? "PERDU" : "EGALITE");
+  snprintf(buf, sizeof(buf), "%d-%d", gameScore[0], gameScore[1]);
+  oled.setTextSize(4); oled.setCursor(10, 26); oled.print(buf);
+  oled.setTextSize(1); oled.setCursor(4, 57); oled.print(gameOver ? "PARTIE TERMINEE" : "VOUS - ROBOT");
+  oled.display();
+}
+
 void drawScreen() {
   if (!oledOk) return;
+  if (gameActive) { drawGameScreen(); return; }
   oled.clearDisplay();
   oled.setTextColor(SSD1306_WHITE);
   if (lastFingers >= 0) {
@@ -196,7 +218,79 @@ void handleGesture(const uint8_t* payload, unsigned int length) {
   publishStatus("applied");
 }
 
+// ---- Résultat de manche (CONTRAT-MQTT.md §3b, v1.2) : {"result":"win|lose|draw","score":[p,r],"over":bool,"seq":n} ----
+void handleGame(const uint8_t* payload, unsigned int length) {
+  unsigned long now = millis();
+  if (now - rateWindowStart >= 1000) { rateWindowStart = now; rateWindowCount = 0; }
+  if (rateWindowCount < 255) rateWindowCount++;
+  if (rateWindowCount > MAX_MSG_PER_SECOND) { reject("rate", length); return; }
+  if (length > MAX_PAYLOAD) { reject("too_big", length); return; }
+
+  JsonDocument doc;
+  if (deserializeJson(doc, payload, length)) { reject("bad_json", length); return; }
+  if (!doc.is<JsonObject>()) { reject("not_object", length); return; }
+
+  JsonVariant vr = doc["result"];
+  if (!vr.is<const char*>()) { reject("bad_result", length); return; }
+  const char* rs = vr.as<const char*>();
+  int result;
+  if (strcmp(rs, "win") == 0) result = 1;
+  else if (strcmp(rs, "lose") == 0) result = 2;
+  else if (strcmp(rs, "draw") == 0) result = 0;
+  else { reject("bad_result", length); return; }
+
+  JsonVariant vs = doc["score"];
+  if (!vs.is<JsonArray>()) { reject("bad_score", length); return; }
+  JsonArray sc = vs.as<JsonArray>();
+  if (sc.size() != 2) { reject("bad_score", length); return; }
+  int score[2];
+  for (int i = 0; i < 2; i++) {
+    JsonVariant e = sc[i];
+    if (!e.is<int>() || e.as<int>() < 0 || e.as<int>() > 99) { reject("bad_score", length); return; }
+    score[i] = e.as<int>();
+  }
+
+  bool over = false;
+  bool hasOver = false;
+  for (JsonPair kv : doc.as<JsonObject>()) if (strcmp(kv.key().c_str(), "over") == 0) hasOver = true;
+  if (hasOver) {
+    JsonVariant vo = doc["over"];
+    if (!vo.is<bool>()) { reject("bad_over", length); return; }
+    over = vo.as<bool>();
+  }
+  bool hasSeq = false;
+  for (JsonPair kv : doc.as<JsonObject>()) if (strcmp(kv.key().c_str(), "seq") == 0) hasSeq = true;
+  if (hasSeq) {
+    JsonVariant vq = doc["seq"];
+    if (!vq.is<int32_t>() || vq.as<long>() < 0) { reject("bad_seq", length); return; }
+  }
+
+  gameResult = result; gameScore[0] = score[0]; gameScore[1] = score[1]; gameOver = over;
+  gameActive = true; gameUntil = millis() + GAME_SHOW_MS;
+  // LED 1 verte : vous gagnez ; LED 2 : égalité ; LED 3 rouge : le robot gagne.
+  ledState[0] = (result == 1); ledState[1] = (result == 0); ledState[2] = (result == 2);
+  for (int i = 0; i < 3; i++) digitalWrite(LED_PINS[i], ledState[i] ? HIGH : LOW);
+  drawScreen();
+  Serial.printf("[GAME] result=%s score=%d-%d over=%d leds=%d%d%d
+", rs, score[0], score[1], over, ledState[0], ledState[1], ledState[2]);
+  publishStatus("game");
+}
+
+void endGameDisplay() {
+  gameActive = false;
+  if (lastFingers >= 0) applyLeds(lastFingers);
+  else { for (int i = 0; i < 3; i++) { ledState[i] = 0; digitalWrite(LED_PINS[i], LOW); } drawScreen(); }
+  publishStatus("game_end");
+}
+
 void onMessage(char* topic, uint8_t* payload, unsigned int length) {
+  if (strcmp(topic, topicGame) == 0) {
+    Serial.print("[RX game] ");
+    Serial.write(payload, length > 120 ? 120 : length);
+    Serial.println(length > 120 ? "..." : "");
+    handleGame(payload, length);
+    return;
+  }
   if (strcmp(topic, topicGesture) != 0) return;
   Serial.print("[RX] ");
   Serial.write(payload, length > 120 ? 120 : length);
@@ -220,6 +314,7 @@ void connectMqtt() {
     reconnectAttempt = 0;
     Serial.println("[MQTT] connecte");
     mqtt.subscribe(topicGesture);
+    mqtt.subscribe(topicGame);
     lastHeartbeat = millis();
     publishStatus("boot");
   } else {
@@ -235,6 +330,7 @@ void setup() {
 
   snprintf(topicGesture, sizeof(topicGesture), "smart-hand/%s/gesture", ROOM);
   snprintf(topicStatus, sizeof(topicStatus), "smart-hand/%s/status", ROOM);
+  snprintf(topicGame, sizeof(topicGame), "smart-hand/%s/game", ROOM);
   snprintf(clientId, sizeof(clientId), "shi-%.8s-%04x", ROOM, (unsigned)(esp_random() & 0xFFFF));
   Serial.printf("[BOOT] SMART-HAND-IOT salle %s\n", ROOM);
 
@@ -251,6 +347,7 @@ void setup() {
 void loop() {
   unsigned long now = millis();
   if (mqtt.connected() != mqttOk) { mqttOk = mqtt.connected(); drawScreen(); }
+  if (gameActive && (long)(now - gameUntil) >= 0) endGameDisplay();
 
   if (WiFi.status() != WL_CONNECTED) {
     if (wifiWasUp) { Serial.println("[WIFI] perdu"); wifiWasUp = false; }

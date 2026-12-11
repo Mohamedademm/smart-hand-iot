@@ -45,5 +45,5 @@ export const GESTURES = Object.freeze([
 export const LED_MAP = Object.freeze([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, 1, 1]].map((r) => Object.freeze(r)));
 
 export function topicsFor(room = CONFIG.room) {
-  return { gesture: `${CONFIG.topicPrefix}/${room}/gesture`, status: `${CONFIG.topicPrefix}/${room}/status` };
+  return { gesture: `${CONFIG.topicPrefix}/${room}/gesture`, status: `${CONFIG.topicPrefix}/${room}/status`, game: `${CONFIG.topicPrefix}/${room}/game` };
 }

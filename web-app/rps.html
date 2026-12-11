@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com wss://broker.hivemq.com:8884; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#eef2f7" media="(prefers-color-scheme: light)">
@@ -20,6 +20,7 @@
   <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/rps.css">
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js" defer></script>
   <script type="module" src="js/rpsApp.js"></script>
 </head>
 <body class="rps-page">
@@ -210,6 +211,16 @@
       <h2 id="h-history" class="panel-title">Manches</h2>
       <ol id="rps-history" class="rps-history-list" aria-live="off"></ol>
       <p id="history-empty" class="note">Aucune manche jouée.</p>
+    </section>
+
+    <section class="panel rps-esp32" aria-labelledby="h-esp32">
+      <h2 id="h-esp32" class="panel-title">ESP32 (facultatif)</h2>
+      <label class="check-inline" for="chk-esp32">
+        <input id="chk-esp32" type="checkbox">
+        <span>Envoyer le résultat de chaque manche à l’ESP32</span>
+      </label>
+      <p class="note">LED 1 verte = vous gagnez, LED 2 = égalité, LED 3 rouge = le robot gagne ; l’écran OLED affiche le score. Passe par un broker MQTT public : n’y envoyez rien de sensible. Désactivé par défaut.</p>
+      <p id="esp32-status" class="status-line" data-level="idle" role="status"><span id="esp32-status-text">Envoi désactivé.</span></p>
     </section>
 
     <section class="panel rps-stats" aria-labelledby="h-stats">
