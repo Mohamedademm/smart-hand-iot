@@ -191,3 +191,11 @@
 @media (prefers-reduced-motion: reduce) {
   .robot-bulb, .move-icon, .mode-card { animation: none !important; transition: none !important; }
 }
+
+/* ----- Minuteur de la manche automatique (3 x 0,7 s + 0,9 s de lecture) ----- */
+.timer-bar { height: 0.5rem; border-radius: 999px; background: var(--sunken); overflow: hidden; }
+.timer-fill { display: block; height: 100%; width: 0; background: var(--accent); }
+.timer-bar[data-run="true"] .timer-fill { animation: timer-run 3s linear forwards; }
+@keyframes timer-run { from { width: 0; } to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .timer-bar[data-run="true"] .timer-fill { animation: none; width: 100%; } }
+.round-banner[data-level="count"] { font-size: 2.25rem; min-height: 4.5rem; font-variant-numeric: tabular-nums; }

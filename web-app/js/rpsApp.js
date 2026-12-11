@@ -12,8 +12,9 @@ import {
 const $ = (id) => document.getElementById(id);
 const store = (() => { try { return window.localStorage; } catch { return null; } })();
 const TARGET = 3;
-const COUNTDOWN = ['Pierre…', 'Feuille…', 'Ciseaux…', 'Hop !'];
-const STEP_MS = 650;
+const COUNTDOWN = ['3', '2', '1', 'Hop !'];
+const STEP_MS = 700;
+const PAUSE_MS = 2400; // pause entre deux manches automatiques
 const WINDOW_MS = 900;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -37,6 +38,9 @@ let committed = null; // engagement du robot pour la manche en cours (mode norma
 let collecting = null; // tableau des nombres de doigts pendant la fenêtre de lecture
 let loopGen = 0;
 let cameraActive = false;
+let detectorReady = false;
+let auto = false; // enchaînement automatique des manches à la caméra
+let autoRunning = false;
 let thresholds = store ? loadCalibration(store) : null;
 const detector = createHandDetector();
 
@@ -97,7 +101,7 @@ function setBusy(b) {
   busy = b;
   buttons.forEach((x) => { x.disabled = b || match.state.over; });
   radios.forEach((r) => { r.disabled = b; });
-  el.btnPlayCam.disabled = b || !cameraActive || match.state.over;
+  el.btnPlayCam.disabled = !cameraActive || !detectorReady;
 }
 
 function addHistory(round, n) {
@@ -196,6 +200,7 @@ function newMatch() {
   showMove('robot', null); showMove('player', null); resetProof(); renderScore(); renderMode();
   say('Choisissez un coup ou lancez la manche avec la caméra.');
   setBusy(false);
+  if (auto && cameraActive && detectorReady) autoLoop();
 }
 
 // ---- coup choisi au bouton ou au clavier ---------------------------------------------
@@ -218,7 +223,7 @@ const camera = createCamera({
     el.camAlert.textContent = s.message ?? '';
     el.camText.textContent = { idle: 'Caméra arrêtée.', requesting: 'Autorisation de la caméra demandée…', active: 'Caméra active.' }[s.state] ?? 'Caméra indisponible : jouez avec les boutons.';
     el.placeholder.textContent = cameraActive ? '' : 'Caméra arrêtée. Jouez avec les boutons ou démarrez la caméra.';
-    if (!cameraActive) loopGen += 1;
+    if (!cameraActive) { loopGen += 1; auto = false; detectorReady = false; setAutoUi(); }
     setBusy(busy);
   },
 });
@@ -228,8 +233,12 @@ el.btnCam.addEventListener('click', async () => {
   const ok = await camera.start();
   if (!ok) return;
   el.camText.textContent = 'Caméra active. Chargement de la détection de la main…';
-  try { await detector.init(); el.camText.textContent = 'Caméra active. Détection prête : lancez une manche.'; }
-  catch (e) { el.camText.textContent = 'Détection de la main indisponible (réseau ?). Jouez avec les boutons.'; el.btnPlayCam.disabled = true; console.error('[rps]', e); }
+  try {
+    await detector.init(); detectorReady = true;
+    el.camText.textContent = 'Caméra active : la partie démarre toute seule. Montrez votre main au « Hop ! ».';
+    startAuto();
+  }
+  catch (e) { el.camText.textContent = 'Détection de la main indisponible (réseau ?). Jouez avec les boutons.'; detectorReady = false; setBusy(busy); console.error('[rps]', e); }
 });
 
 function startWindow() {
@@ -254,15 +263,40 @@ function startWindow() {
   step();
 }
 
-el.btnPlayCam.addEventListener('click', () => playRound(async () => {
-  if (detector.state !== 'ready') { say('Détection pas encore prête.', 'draw'); return null; }
-  for (let i = 0; i < COUNTDOWN.length - 1; i += 1) { say(COUNTDOWN[i], 'count'); await wait(reduced ? 250 : STEP_MS); }
-  say(COUNTDOWN[3], 'count');
-  startWindow(); await wait(WINDOW_MS);
-  const counts = collecting ?? []; collecting = null; loopGen += 1;
-  const read = readMove(counts);
-  return read ? read.move : null;
-}));
+const timerBar = $('timer-bar');
+function cameraMove() {
+  return async () => {
+    for (let i = 0; i < 3; i += 1) { say(COUNTDOWN[i], 'count'); await wait(reduced ? 300 : STEP_MS); }
+    say(COUNTDOWN[3], 'count');
+    startWindow(); await wait(WINDOW_MS);
+    const counts = collecting ?? []; collecting = null; loopGen += 1;
+    if (!counts.some((c) => c !== null)) say('Aucune main vue : placez-la devant la caméra.', 'draw');
+    const read = readMove(counts);
+    return read ? read.move : null;
+  };
+}
+function setAutoUi() {
+  el.btnPlayCam.textContent = auto ? 'Mettre en pause' : 'Reprendre le jeu automatique';
+  el.btnPlayCam.setAttribute('aria-pressed', String(auto));
+}
+async function autoLoop() {
+  if (autoRunning) return;
+  autoRunning = true;
+  try {
+    while (auto && cameraActive && detectorReady) {
+      if (match.state.over) break; // « Nouvelle partie » relancera la boucle
+      if (!busy) {
+        timerBar.dataset.run = 'true';
+        await playRound(cameraMove());
+        timerBar.dataset.run = 'false';
+      }
+      if (!auto || match.state.over) break;
+      await wait(reduced ? 600 : PAUSE_MS);
+    }
+  } finally { autoRunning = false; timerBar.dataset.run = 'false'; }
+}
+function startAuto() { auto = true; setAutoUi(); autoLoop(); }
+el.btnPlayCam.addEventListener('click', () => { if (auto) { auto = false; setAutoUi(); say('Jeu en pause. Les boutons restent actifs.', 'idle'); } else startAuto(); });
 
 // ---- mode, statistiques, nouvelle partie ----------------------------------------------
 radios.forEach((r) => r.addEventListener('change', () => {
