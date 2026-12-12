@@ -6,6 +6,8 @@ import { createHandDetector } from './handDetection.js';
 import { analyzeHand, toIsotropic } from './gestureRecognition.js';
 import { loadSettings, saveSettings, SPEEDS } from './rps/settings.js';
 import { createEsp32Link } from './rps/esp32.js';
+import { pickLine, thinkDelay, eyeOffset } from './rps/robot.js';
+import { summaryText, drawShareCard, loadBoard, addToBoard, saveBoard, boardLine } from './rps/share.js';
 import { createSound, loadSound, saveSound } from './rps/sound.js';
 import { assessFraming, meanLuma } from './quality.js';
 import { loadCalibration } from './calibration.js';
@@ -63,7 +65,10 @@ const shake = (on) => { robotCard().dataset.shake = String(on); };
 // ---- affichage ------------------------------------------------------------------------
 const say = (text, level = 'idle') => { el.banner.textContent = text; el.banner.dataset.level = level; };
 const mood = (m) => { el.robot.dataset.mood = m; };
+const lastLine = {};
 const robotSays = (t) => { el.robotLine.textContent = `« ${t} »`; };
+const robotSaysKind = (kind) => { const t = pickLine(kind, lastLine[kind] ?? null); lastLine[kind] = t; robotSays(t); };
+const lookAt = (x, y) => { const { dx, dy } = reduced ? { dx: 0, dy: 0 } : eyeOffset(x, y); for (const e of document.querySelectorAll('.robot-eye')) e.setAttribute('transform', `translate(${dx} ${dy})`); };
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
 function showMove(who, move, { result = null, text } = {}) {
@@ -109,7 +114,7 @@ function renderMode() {
     ? 'Mode impossible : aucune preuve d’équité, le robot triche volontairement en jouant après vous.'
     : 'Mode ' + (mode === 'adaptive' ? 'adaptatif' : 'normal') + ' : à chaque manche, le robot affiche l’empreinte SHA-256 de son coup avant que vous jouiez. Après le coup, la page la recalcule pour vérifier qu’il n’a pas changé d’avis.';
   mood(mode === 'impossible' ? 'cheat' : 'idle');
-  robotSays(mode === 'impossible' ? 'Vous ne me battrez pas.' : 'Prêt quand vous l’êtes.');
+  if (mode === 'impossible') robotSays('Vous ne me battrez pas.'); else robotSaysKind('ready');
 }
 
 function resetProof() {
@@ -143,12 +148,13 @@ async function prepareRobot() {
   resetProof();
   if (mode !== 'impossible') {
     mood('think');
+    await wait(reduced ? 0 : thinkDelay());
     committed = await commitMove(mode === 'adaptive' ? adaptiveMove(match.state.rounds.map((r) => r.playerMove)) : randomMove());
     el.proofHash.textContent = committed.hash;
-    robotSays('J’ai choisi. L’empreinte est affichée.');
+    robotSaysKind('committed');
   } else {
     committed = null; mood('cheat');
-    robotSays('Montrez votre coup, je m’adapte…');
+    robotSaysKind('cheat');
   }
 }
 
@@ -168,6 +174,7 @@ async function playRound(getPlayerMove) {
 }
 
 async function reveal(playerMove) {
+  lookAt(NaN, NaN);
   const res = resolveRound({ mode, playerMove, committedMove: committed?.move });
   showMove('player', playerMove, { text: playerMove ? MOVE_LABEL[playerMove] : 'Illisible' });
   if (mode !== 'impossible' && committed) {
@@ -191,13 +198,13 @@ async function reveal(playerMove) {
   renderScore();
 
   sound.play({ player: 'win', robot: 'lose', draw: 'draw', void: 'draw' }[res.outcome]); sound.buzz(res.outcome === 'player' ? [60, 40, 60] : 120);
-  if (res.outcome === 'player') { say('Vous gagnez la manche !', 'win'); mood('lose'); robotSays('Bien joué… cette fois.'); }
+  if (res.outcome === 'player') { say('Vous gagnez la manche !', 'win'); mood('lose'); robotSaysKind('playerWins'); }
   else if (res.outcome === 'robot') {
     say(mode === 'impossible' ? `Le robot gagne : ${res.reason}.` : 'Le robot gagne la manche.', 'lose'); mood('win');
-    robotSays(mode === 'impossible' ? 'Je l’avais dit.' : 'Un point pour moi.');
+    robotSaysKind(mode === 'impossible' ? 'robotWinsCheat' : 'robotWins');
   } else {
     say(res.outcome === 'void' ? 'Geste illisible : manche rejouée.' : 'Égalité : manche rejouée.', 'draw'); mood(mode === 'impossible' ? 'cheat' : 'idle');
-    robotSays('On recommence.');
+    robotSaysKind('draw');
   }
   if (s.over) endMatch(s);
 }
@@ -212,8 +219,38 @@ function endMatch(s) {
     ? `Victoire ${s.player} à ${s.robot} en ${MODES[mode].toLowerCase()}. Bravo !`
     : `Le robot gagne ${s.robot} à ${s.player} en ${MODES[mode].toLowerCase()}.`;
   say(s.winner === 'player' ? 'Partie gagnée !' : 'Partie perdue.', s.winner === 'player' ? 'win' : 'lose');
+  robotSaysKind(s.winner === 'player' ? 'matchLost' : 'matchWon');
+  lastEnd = { mode, winner: s.winner, score: [s.player, s.robot], streak: stats.streak };
+  if (s.winner === 'player') { board = addToBoard(board, lastEnd); if (store) saveBoard(store, board); }
+  renderBoard(); $('share-status').textContent = '';
   $('btn-new-match').focus();
 }
+
+let board = store ? loadBoard(store) : [];
+let lastEnd = null;
+function renderBoard() {
+  $('board-list').replaceChildren(...board.map((e, i) => { const li = document.createElement('li'); li.textContent = boardLine(e, i).slice(boardLine(e, i).indexOf('. ') + 2); return li; }));
+  $('board-empty').classList.toggle('is-hidden', board.length > 0);
+}
+$('btn-share-copy').addEventListener('click', async () => {
+  if (!lastEnd) return;
+  const t = summaryText(lastEnd);
+  try { await navigator.clipboard.writeText(t); $('share-status').textContent = 'Résumé copié : ' + t; }
+  catch { $('share-status').textContent = 'Copie impossible ici. Résumé : ' + t; }
+});
+$('btn-share-image').addEventListener('click', () => {
+  if (!lastEnd) return;
+  const c = document.createElement('canvas'); c.width = 600; c.height = 315;
+  drawShareCard(c.getContext('2d'), lastEnd);
+  c.toBlob((blob) => {
+    if (!blob) { $('share-status').textContent = 'Image indisponible sur ce navigateur.'; return; }
+    const url = URL.createObjectURL(blob); const link = document.createElement('a');
+    link.href = url; link.download = 'pierre-feuille-ciseaux.png'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('share-status').textContent = 'Image enregistrée dans vos téléchargements.';
+  }, 'image/png');
+});
+renderBoard();
 
 function newMatch() {
   match = createMatch({ target: TARGET });
@@ -292,6 +329,7 @@ function startWindow() {
           } catch { count = null; }
         }
         if (recording) collecting.push(count);
+        lookAt(lm ? 1 - lm[0].x : NaN, lm ? lm[0].y : NaN);
         const m = (liveMove(count));
         const q = assessFraming({ landmarks: lm, luma: sampleLuma(), aspect: (el.video.videoWidth || 4) / (el.video.videoHeight || 3) });
         el.camText.textContent = q.ok ? 'Caméra active. Cadrage correct.' : q.message;
@@ -364,7 +402,7 @@ const btnSound = $('btn-sound');
 const renderSound = () => { btnSound.textContent = sound.enabled ? 'Son : activé' : 'Son : coupé'; btnSound.setAttribute('aria-pressed', String(sound.enabled)); };
 btnSound.addEventListener('click', () => { sound.enabled = !sound.enabled; if (store) saveSound(store, sound.enabled); renderSound(); sound.play('go'); });
 renderSound();
-$('btn-reset-stats').addEventListener('click', () => { stats = emptyStats(); if (store) saveStats(store, stats); renderStats(); });
+$('btn-reset-stats').addEventListener('click', () => { stats = emptyStats(); board = []; if (store) { saveStats(store, stats); saveBoard(store, board); } renderStats(); renderBoard(); });
 $('chk-esp32').addEventListener('change', (e) => { if (e.target.checked) { if (!esp32.enable()) e.target.checked = false; } else esp32.disable(); });
 window.addEventListener('pagehide', () => { try { camera.stop(); } catch { /* déjà arrêtée */ } });
 window.addEventListener('error', (e) => { el.errors.textContent = `Erreur : ${e.message}`; });

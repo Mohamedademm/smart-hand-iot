@@ -203,7 +203,12 @@
     <section id="match-end" class="panel rps-end is-hidden" aria-labelledby="h-end">
       <h2 id="h-end" class="panel-title">Partie terminée</h2>
       <p id="match-end-text" class="end-text"></p>
-      <button id="btn-new-match" class="btn btn-primary" type="button">Nouvelle partie</button>
+      <div class="end-actions">
+        <button id="btn-new-match" class="btn btn-primary" type="button">Nouvelle partie</button>
+        <button id="btn-share-copy" class="btn" type="button">Copier le résumé</button>
+        <button id="btn-share-image" class="btn" type="button">Télécharger l’image</button>
+      </div>
+      <p id="share-status" class="note" role="status"></p>
     </section>
 
     <!-- Historique et statistiques -->
@@ -231,6 +236,9 @@
         <div><dt>Mode impossible</dt><dd id="stat-impossible">0 victoire sur 0 partie</dd></div>
         <div><dt>Meilleure série de victoires</dt><dd id="stat-streak">0</dd></div>
       </dl>
+      <h3 class="sub-title">Meilleures séries</h3>
+      <ol id="board-list" class="board-list"></ol>
+      <p id="board-empty" class="note">Gagnez une partie pour entrer au classement.</p>
       <p class="note">Enregistrées uniquement dans ce navigateur.</p>
       <button id="btn-reset-stats" class="btn" type="button">Effacer mes statistiques</button>
     </section>

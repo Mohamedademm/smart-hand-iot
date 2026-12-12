@@ -94,3 +94,10 @@ test('partage et accessibilité : balises Open Graph, langue, titre, lien d’é
     assert.match(h, /<main[^>]*id="main"/);
   }
 });
+
+test('vague 3 : robot vivant et partage branchés, ids présents, aucune donnée envoyée', () => {
+  const js = read('js/rpsApp.js'); const html = read('rps.html');
+  for (const id of ['btn-share-copy', 'btn-share-image', 'share-status', 'board-list', 'board-empty']) assert.match(html, new RegExp('id="' + id + '"'));
+  for (const f of ['pickLine', 'thinkDelay', 'eyeOffset', 'summaryText', 'drawShareCard', 'addToBoard']) assert.ok(js.includes(f), f);
+  assert.doesNotMatch(read('js/rps/share.js') + read('js/rps/robot.js'), /fetch\(|XMLHttpRequest|mqtt|localStorage|document\./);
+});
