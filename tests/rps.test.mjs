@@ -138,3 +138,13 @@ test('doigts sans le pouce : 16 combinaisons, le pouce ne change rien', () => {
   assert.equal(moveFromFingers(null), null);
   assert.equal(readMove(['ROCK', 'ROCK', 'ROCK', 'ROCK', null]).move, 'ROCK', 'readMove accepte aussi des coups déjà lus');
 });
+
+import { sanitizeStats } from '../web-app/js/rps/game.js';
+test('D3 : les statistiques lues du stockage sont validées champ par champ', () => {
+  assert.deepEqual(sanitizeStats(null), emptyStats());
+  const dirty = sanitizeStats({ normal: { played: 'x', won: {} }, adaptive: { played: 3, won: 9 }, impossible: [1], streak: -4, bestStreak: 1.5 });
+  assert.deepEqual(dirty, { normal: { played: 0, won: 0 }, adaptive: { played: 3, won: 3 }, impossible: { played: 0, won: 0 }, bestStreak: 0, streak: 0 });
+  const st = { getItem: () => JSON.stringify({ normal: { played: 'x', won: '1' }, streak: {} }) };
+  for (const v of [loadStats(st).normal.played, loadStats(st).streak]) assert.equal(typeof v, 'number');
+  assert.equal(sanitizeStats({ normal: { played: 4, won: 2 }, streak: 3, bestStreak: 1 }).bestStreak, 3);
+});

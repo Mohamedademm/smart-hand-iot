@@ -64,7 +64,9 @@ Constat, preuve (noms des tests rouges sans le correctif puis verts), PASS ou FA
 | A2 | **Fait** (page jeu) | `tests/quality.test.mjs` (4 tests : largeur de paume, bords, luminosité, priorité des verdicts) ; message de cadrage affiché pendant le décompte. Non prouvé à la caméra ; pas encore branché sur la page principale |
 | B1 | **Fait** | `tests/rps-settings.test.mjs` (4 tests) : réglages bornés et mémorisés ; mode adaptatif bat un joueur qui répète pierre (> 60 %) et reste autour de 50 % face à un joueur aléatoire ; Chrome : parties en 5 manches, empreinte « Vérifié » en mode adaptatif, aucune erreur console |
 | C1 | **Fait** (voir le détail ci-dessous) | Contrat 1.2, firmware, page (case facultative, désactivée par défaut) |
-| B2, B3, A3, C2, D3, E | à faire | – |
+| B2, B3 | **Fait** (voir Vague 3) | `tests/robot.test.mjs`, `tests/share.test.mjs` |
+| A3, C2, D3 | à faire (utilisateur ou bloqué) | – |
+| E | **FAIL de Boss, corrigé en local** (voir ci-dessous) | `documentation/VERDICT-BOSS-V2.md` |
 
 ### C1 : résultat (2026-12-11)
 **Fait, prouvé sous Wokwi** (firmware compilé, démarré, connecté au broker public) : messages publiés avec `tools/mqtt-cli.mjs` sur `smart-hand/<salle>/game` ; série lue : `[GAME] result=win score=2-1 over=0 leds=100`, `result=lose score=2-3 over=1 leds=001`, `result=draw score=1-1 over=0 leds=010` ; rejets lus : `bad_json`, `not_object`, `bad_result`, `bad_score`, `bad_over`, `bad_seq` (les autres rejets, `too_big` et `rate`, partagent le code du message de geste, non rejoués ici). LED verte allumée vue à l'écran. 130 tests verts (message de jeu : construction, 16 charges invalides, lien MQTT, cohérence contrat/firmware).
@@ -75,3 +77,11 @@ Constat, preuve (noms des tests rouges sans le correctif puis verts), PASS ou FA
 - **B3** (`js/rps/share.js`, `tests/share.test.mjs`) : résumé copiable, carte image 600 x 315 téléchargeable, classement local des 10 meilleures séries (stockage tolérant aux données corrompues, effacé avec les statistiques).
 - Prouvé : 140 tests ; dans Chrome, parties jouées aux boutons avec répliques variées, entrée au classement après une victoire, aucune erreur console.
 - Non prouvé : clic « Copier le résumé » et « Télécharger l'image » après une vraie fin de partie, regard des yeux avec une vraie main, rendu sur téléphone.
+
+### Lot E : correctifs du verdict de Boss (2026-12-13, non poussés)
+- **D1** : le robot s'engage avant votre clic (`armRobot` à la création de la partie et après chaque manche ; boutons sans effet tant que l'empreinte n'est pas affichée). Test : `tests/static.test.mjs` « D1 ». Vu dans Chrome : empreinte présente au chargement, inchangée à la révélation, « Vérifié », puis nouvelle empreinte.
+- **D2** : sans main vue, onglet masqué ou caméra arrêtée, la manche est annulée (jamais comptée) ; le jeu automatique se met en pause quand l'onglet est masqué. Test statique « D2 ». Non reproduit avec une vraie caméra.
+- **D3** : `sanitizeStats` valide chaque champ. Test : `tests/rps.test.mjs` « D3 ».
+- Reste de la liste de Boss (SRI de mqtt.min.js, CSP par chemin, en-têtes Vercel, critères B1/B3 du plan) : non fait.
+- **Écarts assumés par rapport aux critères initiaux** : B1 livre un décompte « rapide / normal / lent » (0,5 / 0,7 / 1 s par chiffre) et non 2/3/5 s ; le critère « ≤ 40 % contre un joueur aléatoire » n'a pas de test dédié (l'adaptatif gagne 84 % contre un joueur qui répète pierre, d'après Boss). B3 livre un classement global des 10 meilleures séries qui indique le mode de chaque entrée, pas un classement séparé par mode.
+- **En attente de votre accord** : calcul de l'empreinte SRI de `mqtt.min.js` (nécessite de télécharger le fichier) ; push des correctifs D1 à D3 et des en-têtes Vercel.

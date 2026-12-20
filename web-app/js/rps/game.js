@@ -139,9 +139,21 @@ export function updateStats(stats, { mode, winner: w }) {
   return s;
 }
 
+const cnt = (v) => (Number.isInteger(v) && v >= 0 && v <= 1e6 ? v : 0);
+/** Reprend des statistiques lues du stockage : seuls des entiers positifs bornés sont acceptés, tout le reste est remis à 0. */
+export function sanitizeStats(v) {
+  const base = emptyStats();
+  if (!v || typeof v !== 'object') return base;
+  for (const m of ['normal', 'adaptive', 'impossible']) {
+    const played = cnt(v[m]?.played); const won = Math.min(cnt(v[m]?.won), played);
+    base[m] = { played, won };
+  }
+  base.streak = cnt(v.streak); base.bestStreak = Math.max(cnt(v.bestStreak), base.streak);
+  return base;
+}
 const KEY = 'smart-hand.rps.v1';
 export function loadStats(store) {
-  try { const v = JSON.parse(store.getItem(KEY)); return v && typeof v === 'object' ? updateStats(v, { mode: 'none' }) : emptyStats(); } catch { return emptyStats(); }
+  try { const v = JSON.parse(store.getItem(KEY)); return sanitizeStats(v); } catch { return emptyStats(); }
 }
 export function saveStats(store, stats) { try { store.setItem(KEY, JSON.stringify(stats)); return true; } catch { return false; } }
 export function loadMode(store) { try { const m = store.getItem('smart-hand.rps.mode'); return m === 'impossible' || m === 'adaptive' ? m : 'normal'; } catch { return 'normal'; } }

@@ -101,3 +101,31 @@ test('vague 3 : robot vivant et partage branchés, ids présents, aucune donnée
   for (const f of ['pickLine', 'thinkDelay', 'eyeOffset', 'summaryText', 'drawShareCard', 'addToBoard']) assert.ok(js.includes(f), f);
   assert.doesNotMatch(read('js/rps/share.js') + read('js/rps/robot.js'), /fetch\(|XMLHttpRequest|mqtt|localStorage|document\./);
 });
+
+test('D1 : le robot s’engage avant le clic (empreinte armée hors de la manche, boutons inactifs sinon)', () => {
+  const js = read('js/rpsApp.js');
+  const pr = js.slice(js.indexOf('async function playRound'), js.indexOf('async function reveal'));
+  assert.doesNotMatch(pr, /commitMove|armRobot\(\)/, 'playRound ne doit pas engager le coup avant la lecture du joueur');
+  assert.match(pr, /!robotReady\(\)/);
+  assert.ok(pr.indexOf('getPlayerMove()') > -1 && js.includes('armRobot();'), 'armé à la création de la partie');
+  assert.match(js.slice(js.indexOf('async function armRobot'), js.indexOf('const robotReady')), /commitMove/);
+});
+
+test('D2 : sans main, onglet masqué ou caméra arrêtée, la manche est annulée et le jeu se met en pause', () => {
+  const js = read('js/rpsApp.js');
+  assert.match(js, /return CANCELLED/);
+  assert.match(js, /document\.hidden \|\| !cameraActive/);
+  assert.match(js, /playerMove === CANCELLED/);
+  assert.match(js, /visibilitychange/);
+  assert.doesNotMatch(js, /Aucune main vue : placez-la/);
+});
+
+test('vercel.json : en-têtes de sécurité, caméra limitée à la page elle-même', () => {
+  const v = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const h = Object.fromEntries(v.headers[0].headers.map((x) => [x.key, x.value]));
+  assert.equal(h['X-Content-Type-Options'], 'nosniff');
+  assert.equal(h['X-Frame-Options'], 'DENY');
+  assert.equal(h['Referrer-Policy'], 'no-referrer');
+  assert.match(h['Permissions-Policy'], /camera=\(self\)/);
+  assert.match(h['Permissions-Policy'], /microphone=\(\)/);
+});

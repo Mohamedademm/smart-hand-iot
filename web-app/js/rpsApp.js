@@ -143,28 +143,30 @@ function addHistory(round, n) {
 }
 
 // ---- une manche -----------------------------------------------------------------------
-async function prepareRobot() {
-  showMove('robot', null); showMove('player', null);
-  resetProof();
-  if (mode !== 'impossible') {
-    mood('think');
-    await wait(reduced ? 0 : thinkDelay());
-    committed = await commitMove(mode === 'adaptive' ? adaptiveMove(match.state.rounds.map((r) => r.playerMove)) : randomMove());
-    el.proofHash.textContent = committed.hash;
-    robotSaysKind('committed');
-  } else {
-    committed = null; mood('cheat');
-    robotSaysKind('cheat');
-  }
+// Le robot s'engage AVANT que vous puissiez jouer : l'empreinte est affichée dès la fin de la manche précédente,
+// et les boutons restent inactifs tant qu'elle n'est pas là (correctif D1 du verdict de Boss).
+let armToken = 0;
+const CANCELLED = Symbol('manche annulée');
+async function armRobot({ thinking = false } = {}) {
+  const token = ++armToken; const m = mode;
+  committed = null; resetProof(); showMove('robot', null); showMove('player', null);
+  if (m === 'impossible') { mood('cheat'); robotSaysKind('cheat'); return; }
+  if (thinking) { mood('think'); await wait(reduced ? 0 : thinkDelay()); }
+  const c = await commitMove(m === 'adaptive' ? adaptiveMove(match.state.rounds.map((r) => r.playerMove)) : randomMove());
+  if (token !== armToken || m !== mode) return; // le mode ou la partie a changé entre-temps
+  committed = c; el.proofHash.textContent = c.hash; mood('idle'); robotSaysKind('committed');
 }
+const robotReady = () => mode === 'impossible' || committed !== null;
 
 async function playRound(getPlayerMove) {
-  if (busy || match.state.over) return;
+  if (busy || match.state.over || !robotReady()) return;
   setBusy(true);
   try {
-    await prepareRobot();
+    showMove('player', null);
     const playerMove = await getPlayerMove();
+    if (playerMove === CANCELLED) { say('Manche annulée : aucune main vue. Elle sera rejouée.', 'draw'); return; }
     await reveal(playerMove);
+    if (!match.state.over) { await wait(reduced ? 0 : 1200); await armRobot({ thinking: true }); }
   } catch (e) {
     say('Une erreur est survenue. Réessayez la manche.', 'lose');
     console.error('[rps]', e);
@@ -256,7 +258,7 @@ function newMatch() {
   match = createMatch({ target: TARGET });
   el.end.classList.add('is-hidden'); delete el.end.dataset.winner;
   el.history.replaceChildren(); el.historyEmpty.classList.remove('is-hidden');
-  showMove('robot', null); showMove('player', null); resetProof(); renderScore(); renderMode();
+  renderScore(); renderMode(); armRobot();
   say('Choisissez un coup ou lancez la manche avec la caméra.');
   setBusy(false);
   if (auto && cameraActive && detectorReady) autoLoop();
@@ -352,7 +354,8 @@ function cameraMove() {
     say(COUNTDOWN[3], 'count'); sound.play('go'); shake(false);
     recording = true; await wait(WINDOW_MS);
     const counts = collecting ?? []; collecting = null; recording = false; loopGen += 1;
-    if (!counts.some((c) => c !== null)) say('Aucune main vue : placez-la devant la caméra.', 'draw');
+    // Aucune main vue, onglet masqué ou caméra arrêtée : on annule la manche au lieu de la compter (correctif D2).
+    if (!counts.some((c) => c !== null) || document.hidden || !cameraActive) return CANCELLED;
     const read = readMove(counts);
     return read ? read.move : null;
   };
@@ -377,6 +380,9 @@ async function autoLoop() {
     }
   } finally { autoRunning = false; timerBar.dataset.run = 'false'; }
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && auto) { auto = false; setAutoUi(); say('Jeu en pause : l’onglet est masqué. Reprenez quand vous voulez.', 'idle'); }
+});
 function startAuto() { auto = true; setAutoUi(); autoLoop(); }
 el.btnPlayCam.addEventListener('click', () => { if (auto) { auto = false; setAutoUi(); say('Jeu en pause. Les boutons restent actifs.', 'idle'); } else startAuto(); });
 
