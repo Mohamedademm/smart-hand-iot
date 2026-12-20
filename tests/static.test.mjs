@@ -129,3 +129,12 @@ test('vercel.json : en-têtes de sécurité, caméra limitée à la page elle-m�
   assert.match(h['Permissions-Policy'], /camera=\(self\)/);
   assert.match(h['Permissions-Policy'], /microphone=\(\)/);
 });
+
+test('SRI : mqtt.min.js (version épinglée) est chargé avec une empreinte sha384 sur les deux pages', () => {
+  for (const p of ['index.html', 'rps.html']) {
+    const m = read(p).match(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/mqtt@5\.16\.1\/dist\/mqtt\.min\.js"([^>]*)>/);
+    assert.ok(m, p);
+    assert.match(m[1], /integrity="sha384-[A-Za-z0-9+/]{64}"/);
+    assert.match(m[1], /crossorigin="anonymous"/);
+  }
+});

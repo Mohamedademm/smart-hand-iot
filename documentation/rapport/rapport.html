@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Smart Hand Gesture Recognition IoT - Rapport de projet</title>
+<style>
+  :root { --ink:#16202e; --muted:#566274; --line:#d5dbe4; --accent:#0b5cad; --accent-soft:#e8f1fb; --ok:#1c7a4a; --warn:#9a5b00; --bad:#a3322b; --paper:#ffffff; }
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  * { box-sizing: border-box; }
+  html { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; }
+  body { margin: 0; background: var(--paper); }
+  h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+  h2 { font-size: 16pt; color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 4px; margin: 22px 0 10px; break-after: avoid; }
+  h3 { font-size: 12pt; margin: 14px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; orphans: 3; widows: 3; }
+  ul, ol { margin: 6px 0; padding-left: 20px; }
+  li { margin: 2px 0; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #eef1f5; padding: 0 3px; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--accent-soft); color: #0a3d73; }
+  figure { margin: 10px 0; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; max-height: 90mm; border: 1px solid var(--line); border-radius: 4px; }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 4px; }
+  .page-break { break-before: page; }
+  .tag { display: inline-block; font-size: 8.5pt; font-weight: 700; padding: 1px 7px; border-radius: 9px; color: #fff; }
+  .tag-ok { background: var(--ok); } .tag-part { background: var(--warn); } .tag-no { background: var(--bad); }
+  .box { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
+  .box-warn { border-left-color: var(--warn); background: #fdf3e3; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  /* couverture */
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; break-after: page; }
+  .cover-band { background: linear-gradient(135deg, #0a3d73, #0b5cad); color: #fff; padding: 34mm 14mm 16mm; border-radius: 6px; }
+  .cover-band .kicker { letter-spacing: 0.16em; text-transform: uppercase; font-size: 10pt; opacity: 0.85; }
+  .cover-band h1 { font-size: 30pt; margin: 8px 0 6px; }
+  .cover-band p { font-size: 13pt; opacity: 0.92; margin: 0; }
+  .meta { width: 100%; font-size: 10.5pt; border: none; }
+  .meta td { border: none; border-bottom: 1px solid var(--line); padding: 7px 4px; }
+  .meta td:first-child { width: 42mm; color: var(--muted); }
+  .cover-foot { font-size: 9pt; color: var(--muted); }
+  .toc { columns: 2; column-gap: 24px; padding-left: 18px; }
+  .toc li { break-inside: avoid; }
+  .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+  .stat { border: 1px solid var(--line); border-radius: 6px; padding: 8px; text-align: center; break-inside: avoid; }
+  .stat b { display: block; font-size: 18pt; color: var(--accent); }
+  .stat span { font-size: 8.5pt; color: var(--muted); }
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- ======================= COUVERTURE ======================= -->
+<section class="cover">
+  <div class="cover-band">
+    <div class="kicker">Rapport de projet · Internet des objets</div>
+    <h1>Smart Hand Gesture Recognition</h1>
+    <p>Commander un ESP32 avec les doigts : vision par ordinateur dans le navigateur, MQTT et simulation Wokwi</p>
+  </div>
+  <table class="meta">
+    <tr><td>Matière</td><td>Internet des objets (IoT)</td></tr>
+    <tr><td>Étudiant</td><td>Nom : ______________________________ &nbsp; Classe : ______________</td></tr>
+    <tr><td>Enseignant</td><td>______________________________</td></tr>
+    <tr><td>Technologies</td><td>HTML / CSS / JavaScript, MediaPipe Hand Landmarker, MQTT, ESP32 (Arduino C++), Wokwi</td></tr>
+    <tr><td>Démonstration en ligne</td><td>https://mohamedademm.github.io/smart-hand-iot/ · https://smart-hand-iot.vercel.app/</td></tr>
+    <tr><td>Code source</td><td>https://github.com/Mohamedademm/smart-hand-iot</td></tr>
+    <tr><td>Simulation ESP32</td><td>https://wokwi.com/projects/482475257399163905</td></tr>
+    <tr><td>Date</td><td>Décembre 2026</td></tr>
+  </table>
+  <div class="cover-foot">Les résultats de ce rapport distinguent ce qui a été prouvé (observé ou testé) de ce qui ne l'a pas été. Voir la section 8.</div>
+</section>
+
+<!-- ======================= SOMMAIRE ======================= -->
+<h2 style="margin-top:0">Sommaire</h2>
+<ol class="toc">
+  <li>Résumé du projet</li>
+  <li>Contexte, problématique et objectifs</li>
+  <li>Architecture du système</li>
+  <li>Reconnaissance des gestes</li>
+  <li>Communication MQTT : le contrat</li>
+  <li>L'ESP32 et la simulation Wokwi</li>
+  <li>Extension : le jeu Pierre-Feuille-Ciseaux</li>
+  <li>Tests, preuves et limites</li>
+  <li>Sécurité et respect de la vie privée</li>
+  <li>Démarche de travail et qualité</li>
+  <li>Conclusion et perspectives</li>
+  <li>Annexes : câblage, structure du dépôt</li>
+</ol>
+
+<h2>1. Résumé du projet</h2>
+<p>Ce projet répond à une question simple : <em>comment commander un dispositif électronique sans le toucher ?</em> Une caméra (ordinateur ou téléphone) filme la main de l'utilisateur. Une page web analyse l'image dans le navigateur, compte les doigts levés (de 0 à 5), dessine la main à l'écran et publie le geste sur un broker MQTT. Un ESP32 simulé sous Wokwi reçoit le message, le valide, allume trois LED selon le geste et affiche le résultat sur un écran OLED. L'ESP32 renvoie aussi son état (en ligne, LED allumées), que la page affiche.</p>
+<div class="stat-row">
+  <div class="stat"><b>0 à 5</b><span>doigts reconnus,<br>6 gestes</span></div>
+  <div class="stat"><b>145</b><span>tests automatiques<br>tous réussis</span></div>
+  <div class="stat"><b>3 LED + OLED</b><span>côté ESP32 simulé</span></div>
+  <div class="stat"><b>0 octet</b><span>de vidéo envoyé :<br>tout reste local</span></div>
+</div>
+<p>Au-delà du cahier des charges, le projet comprend : un étalonnage de la reconnaissance par l'utilisateur, un test de précision, un contrat de communication versionné, une page de jeu Pierre-Feuille-Ciseaux reliée à l'ESP32, une installation en application web (PWA) et un travail d'accessibilité.</p>
+
+<h2>2. Contexte, problématique et objectifs</h2>
+<p><strong>Problématique.</strong> Comment commander un dispositif électronique sans contact physique, simplement en réalisant des gestes avec la main devant une caméra ?</p>
+<h3>Objectifs du cahier des charges</h3>
+<ul>
+  <li>Activer la caméra après autorisation de l'utilisateur et suivre les points de repère de la main.</li>
+  <li>Reconnaître de zéro à cinq doigts levés et afficher le nom du geste avec une représentation graphique.</li>
+  <li>Transmettre le résultat par MQTT à un ESP32 et commander trois LED dans la simulation Wokwi.</li>
+  <li>Signaler clairement les erreurs de caméra et de communication.</li>
+</ul>
+<h3>Correspondance geste, LED</h3>
+<table>
+  <tr><th>Doigts</th><th>Geste</th><th>LED allumées</th></tr>
+  <tr><td>0</td><td><code>FIST</code></td><td>aucune</td></tr>
+  <tr><td>1</td><td><code>ONE_FINGER</code></td><td>LED 1 (verte)</td></tr>
+  <tr><td>2</td><td><code>TWO_FINGERS</code></td><td>LED 2 (jaune)</td></tr>
+  <tr><td>3</td><td><code>THREE_FINGERS</code></td><td>LED 3 (rouge)</td></tr>
+  <tr><td>4</td><td><code>FOUR_FINGERS</code></td><td>LED 1 + LED 2</td></tr>
+  <tr><td>5</td><td><code>OPEN_HAND</code></td><td>LED 1 + 2 + 3</td></tr>
+</table>
+<p class="box">Cette table est la lecture littérale du cahier des charges (§7.1). Elle est signalée dans le dépôt comme « à confirmer » avec l'enseignant.</p>
+
+<h2>3. Architecture du système</h2>
+<p>Le système suit une chaîne de bout en bout : capture, analyse locale, transport MQTT, exécution sur la carte, retour d'état.</p>
+<svg viewBox="0 0 700 150" width="100%" role="img" aria-label="Schéma de l'architecture : caméra, page web, broker MQTT, ESP32, LED et OLED">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#0b5cad"/></marker></defs>
+  <g fill="#e8f1fb" stroke="#0b5cad" stroke-width="1.5">
+    <rect x="5" y="40" width="100" height="56" rx="8"/><rect x="150" y="30" width="150" height="76" rx="8"/>
+    <rect x="345" y="40" width="130" height="56" rx="8"/><rect x="520" y="30" width="170" height="76" rx="8"/>
+  </g>
+  <g font-size="12" text-anchor="middle" fill="#16202e">
+    <text x="55" y="64" font-weight="700">Caméra</text><text x="55" y="80" font-size="10">PC ou téléphone</text>
+    <text x="225" y="54" font-weight="700">Page web</text><text x="225" y="70" font-size="10">MediaPipe : 21 points</text><text x="225" y="84" font-size="10">doigts, geste, stabilité</text>
+    <text x="410" y="64" font-weight="700">Broker MQTT</text><text x="410" y="80" font-size="10">HiveMQ public</text>
+    <text x="605" y="54" font-weight="700">ESP32 (Wokwi)</text><text x="605" y="70" font-size="10">validation du message</text><text x="605" y="84" font-size="10">3 LED + écran OLED</text>
+  </g>
+  <g stroke="#0b5cad" stroke-width="2" fill="none" marker-end="url(#ar)">
+    <line x1="107" y1="68" x2="148" y2="68"/><line x1="302" y1="58" x2="343" y2="58"/><line x1="477" y1="58" x2="518" y2="58"/>
+  </g>
+  <g stroke="#566274" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#ar)">
+    <line x1="518" y1="82" x2="477" y2="82"/><line x1="343" y1="82" x2="302" y2="82"/>
+  </g>
+  <g font-size="10" fill="#566274" text-anchor="middle">
+    <text x="327" y="52">gesture</text><text x="497" y="52">gesture</text>
+    <text x="327" y="98">status</text><text x="497" y="98">status</text>
+    <text x="350" y="135">Flèches pleines : commande · flèches pointillées : état renvoyé (retenu par le broker)</text>
+  </g>
+</svg>
+<figure>
+  <img src="../screenshots/ui-un-doigt-esp32-en-ligne.jpg" alt="Interface web avec un doigt détecté et l'ESP32 en ligne">
+  <figcaption>Figure 1. L'interface : geste détecté, état MQTT et état de l'ESP32 (« en ligne »).</figcaption>
+</figure>
+<h3>Choix de conception</h3>
+<ul>
+  <li><strong>Analyse dans le navigateur.</strong> La vidéo ne quitte jamais l'appareil ; seul un petit message JSON (nombre de doigts, nom du geste) est publié. Pas de serveur à héberger : l'application est statique (HTML, CSS, JavaScript sans étape de compilation).</li>
+  <li><strong>MQTT.</strong> Protocole léger de publication et d'abonnement, standard en IoT. La page publie sur un sujet ; l'ESP32 s'y abonne et répond sur un autre.</li>
+  <li><strong>Sujets isolés par une « salle ».</strong> Le broker est public : les sujets contiennent un identifiant aléatoire de 64 bits (<code>smart-hand/&lt;salle&gt;/gesture</code>) pour qu'un tiers ne tombe pas dessus par hasard.</li>
+  <li><strong>Testament MQTT.</strong> Quand l'ESP32 disparaît, le broker publie lui-même <code>{"state":"offline"}</code> : la page n'affiche jamais « en ligne » à tort.</li>
+</ul>
+
+<h2>4. Reconnaissance des gestes</h2>
+<p>MediaPipe Hand Landmarker fournit 21 points de repère par main. Le projet n'entraîne aucun modèle : toute la logique de décision est écrite et testée ici (<code>gestureRecognition.js</code>).</p>
+<ul>
+  <li><strong>Doigt levé ou plié</strong> : le critère combine l'angle de l'articulation et le rapport de distances entre le bout du doigt et le poignet. Il est invariant à la rotation de la main, à l'inclinaison (±40°) et à l'échelle ; main gauche et main droite donnent le même résultat.</li>
+  <li><strong>Pouce</strong> : traité à part, car il se plie latéralement.</li>
+  <li><strong>Stabilisation</strong> : un geste n'est confirmé qu'après 5 images identiques ; une image isolée est ignorée ; la main est déclarée perdue après 10 images sans détection. L'alternance rapide entre deux valeurs (par exemple 3 et 4) ne provoque aucun envoi.</li>
+  <li><strong>Étalonnage</strong> : l'utilisateur peut calibrer les seuils sur sa propre main ; un test de précision mesure le taux de réussite par geste.</li>
+  <li><strong>Aucune publication sans image récente</strong> : si la caméra se fige, rien n'est republié (limite de 500 ms).</li>
+</ul>
+<figure>
+  <img src="../screenshots/ui-main-fermee.jpg" alt="Interface au repos avec la main fermée">
+  <figcaption>Figure 2. Interface au repos : caméra arrêtée, indicateurs d'état et zone de test.</figcaption>
+</figure>
+
+<h2>5. Communication MQTT : le contrat</h2>
+<p>Un contrat versionné (<code>CONTRAT-MQTT.md</code>, version 1.2) est la source de vérité commune à la page et au firmware. Chaque côté valide les messages avec les <em>mêmes codes de rejet</em>, ce qui est vérifié par des tests.</p>
+<table>
+  <tr><th>Sujet</th><th>Sens</th><th>Contenu</th></tr>
+  <tr><td><code>smart-hand/&lt;salle&gt;/gesture</code></td><td>web → ESP32</td><td><code>{"fingers":2,"gesture":"TWO_FINGERS","detected":true,"ts":…}</code></td></tr>
+  <tr><td><code>smart-hand/&lt;salle&gt;/game</code></td><td>web → ESP32</td><td>résultat d'une manche du jeu (facultatif, désactivé par défaut)</td></tr>
+  <tr><td><code>smart-hand/&lt;salle&gt;/status</code></td><td>ESP32 → web</td><td>état : <code>boot</code>, <code>applied</code>, <code>rejected</code>, <code>offline</code> ; message retenu</td></tr>
+</table>
+<h3>Robustesse</h3>
+<ul>
+  <li><strong>14 types de messages invalides</strong> sont rejetés avec la raison exacte (<code>bad_json</code>, <code>bad_fingers</code>, <code>bad_gesture</code>, <code>mismatch</code>, <code>bad_detected</code>, <code>too_big</code>, <code>rate</code>, …).</li>
+  <li>Taille de message bornée, cadence limitée (anti-saturation), pas de file d'attente hors ligne (un geste ancien n'est jamais rejoué), QoS 0 sans retain pour les commandes.</li>
+  <li>Reconnexion automatique de la page avec attentes croissantes (1, 2, 4, 8, 15 s), puis état « échec » et bouton de nouvel essai.</li>
+</ul>
+
+<h2>6. L'ESP32 et la simulation Wokwi</h2>
+<p>Le firmware (<code>esp32/sketch.ino</code>, Arduino C++, bibliothèques PubSubClient, ArduinoJson et Adafruit SSD1306) se connecte au Wi-Fi invité de Wokwi, puis au broker, s'abonne aux sujets de la salle, valide chaque message, pilote les LED et met l'écran à jour.</p>
+<div class="cols">
+  <figure><img src="../screenshots/wokwi-oled-2-doigts.png" alt="Écran OLED de l'ESP32 simulé affichant deux doigts"><figcaption>Figure 3. Écran OLED simulé : deux doigts levés.</figcaption></figure>
+  <figure><img src="../screenshots/wokwi-simulation-console.jpg" alt="Console série de la simulation Wokwi"><figcaption>Figure 4. Console série : connexion Wi-Fi, MQTT, messages appliqués ou rejetés.</figcaption></figure>
+</div>
+<ul>
+  <li>Correspondance geste/LED prouvée dans la simulation pour les six gestes (statut <code>leds</code> : 0 → [0,0,0], 1 → [1,0,0], 2 → [0,1,0], 3 → [0,0,1], 4 → [1,1,0], 5 → [1,1,1]).</li>
+  <li>Un message invalide est ignoré : les LED gardent leur dernier état, et l'ESP32 publie la raison du rejet.</li>
+  <li>Quand aucune main n'est visible, rien n'est envoyé ; les LED conservent le dernier état.</li>
+</ul>
+
+<h2>7. Extension : le jeu Pierre-Feuille-Ciseaux</h2>
+<p>Pour montrer un usage concret de la reconnaissance, une seconde page (<code>rps.html</code>) permet de jouer contre un robot avec sa main : pierre = poing (0 doigt), ciseaux = index et majeur, feuille = main ouverte. Le résultat de chaque manche peut être envoyé à l'ESP32 : LED verte si vous gagnez, jaune en cas d'égalité, rouge si le robot gagne, score sur l'OLED.</p>
+<table>
+  <tr><th>Mode</th><th>Comportement</th><th>Équité</th></tr>
+  <tr><td>Normal</td><td>Le robot tire son coup au hasard et s'engage avant vous</td><td>Prouvée par engagement cryptographique (SHA-256) : l'empreinte est affichée avant votre coup, puis vérifiée à la révélation</td></tr>
+  <tr><td>Adaptatif</td><td>Le robot s'engage avant vous mais apprend vos habitudes passées</td><td>Honnête : il ne voit jamais le coup en cours</td></tr>
+  <tr><td>Impossible</td><td>Le robot joue après vous et choisit le coup qui vous bat</td><td>Triche annoncée à l'écran : ce mode est volontairement injouable</td></tr>
+</table>
+<p>Autres éléments : décompte automatique et réglable, sons (WebAudio), robot animé dont les yeux suivent la main, répliques variées, aide de cadrage (« main trop loin », « lumière faible »…), écran de fin avec résumé copiable, image de partage et classement local des meilleures séries, installation en application web (PWA).</p>
+
+<h2>8. Tests, preuves et limites</h2>
+<h3>Tests automatiques</h3>
+<p><strong>145 tests</strong> (Node 24, <code>npm test</code>), tous réussis. Ils couvrent : construction et validation des messages (14 charges invalides), 32 combinaisons de doigts, rotations et inclinaisons, stabilisation, connexion et reconnexion MQTT, règles du jeu, engagement avant le coup, statistiques corrompues, sécurité de la page (CSP, absence de style en ligne, empreinte d'intégrité du script MQTT) et cohérence entre firmware et contrat.</p>
+<p>Chaque correctif important a été vérifié par mutation : retirer le correctif doit faire échouer au moins un test nommé. Exemple : ramener le nombre d'images de confirmation à 1 fait échouer quatre tests (« confirme un geste après 5 images identiques », « une image isolée ne change pas le geste confirmé », …).</p>
+<h3>Tests du cahier des charges (T01 à T15)</h3>
+<table>
+  <tr><th>Test</th><th>Résultat</th><th>Remarque</th></tr>
+  <tr><td>T02 Caméra refusée : message explicatif</td><td><span class="tag tag-ok">PROUVÉ</span></td><td>Message affiché, bouton de nouvel essai</td></tr>
+  <tr><td>T11 Message valide : l'ESP32 applique</td><td><span class="tag tag-ok">PROUVÉ</span></td><td>Par segments, avec l'outil en ligne de commande</td></tr>
+  <tr><td>T12 Message invalide : l'ESP32 ignore</td><td><span class="tag tag-ok">PROUVÉ</span></td><td>14 cas sur 14, raison exacte</td></tr>
+  <tr><td>T13 LED pour chaque geste</td><td><span class="tag tag-ok">PROUVÉ</span></td><td>Statut <code>leds</code>, console série, capture de l'OLED</td></tr>
+  <tr><td>T14 Coupure MQTT : interface utilisable</td><td><span class="tag tag-ok">PROUVÉ</span></td><td>Message « déconnecté », boutons de test désactivés</td></tr>
+  <tr><td>T04 à T09 Doigts de 0 à 5</td><td><span class="tag tag-part">PARTIEL</span></td><td>Prouvé sur mains synthétiques ; pas sur une vraie main (caméra absente du poste de développement)</td></tr>
+  <tr><td>T10 Main retirée</td><td><span class="tag tag-part">PARTIEL</span></td><td>Filtre testé, texte non vu en direct</td></tr>
+  <tr><td>T15 Téléphone</td><td><span class="tag tag-part">PARTIEL</span></td><td>Émulation 375 px sans débordement ; téléphone réel non essayé</td></tr>
+  <tr><td>T01, T03 Caméra autorisée, main détectée</td><td><span class="tag tag-no">NON VÉRIFIÉ</span></td><td>Caméra indisponible dans l'environnement de développement</td></tr>
+</table>
+<figure>
+  <img src="../screenshots/ui-mobile-375px.jpg" alt="Interface en largeur de téléphone">
+  <figcaption>Figure 5. Interface à 375 px de large (émulation) : aucun débordement horizontal.</figcaption>
+</figure>
+<h3>Limites reconnues</h3>
+<div class="box box-warn">
+  <ul>
+    <li><strong>La précision sur une vraie main n'est pas mesurée.</strong> Les tests utilisent des mains synthétiques construites à partir d'hypothèses anatomiques : ils prouvent la cohérence et l'invariance géométrique de l'algorithme, pas sa précision réelle. Un protocole de mesure avec téléphone est fourni (<code>PROTOCOLE-L3.md</code>) ; il reste à exécuter.</li>
+    <li>Le broker MQTT est <strong>public</strong> (aucun mot de passe) : adapté à une démonstration, pas à des données sensibles. Un mode « broker privé » est prévu mais non essayé.</li>
+    <li>L'ESP32 chiffre la liaison du broker privé sans vérifier le certificat du serveur (<code>setInsecure</code>), limite de la simulation.</li>
+    <li>Le jeu : sons, animations, installation hors ligne, lecteur d'écran, affichage du score sur l'OLED et envoi de bout en bout page vers ESP32 ne sont pas vérifiés de façon complète.</li>
+  </ul>
+</div>
+
+<h2>9. Sécurité et respect de la vie privée</h2>
+<ul>
+  <li><strong>Vie privée</strong> : la vidéo reste dans le navigateur ; aucun suivi ni télémétrie ; seul le nombre de doigts est publié.</li>
+  <li><strong>Politique de sécurité du contenu (CSP)</strong> stricte sur les deux pages : pas de script en ligne, pas de style en ligne, sources limitées.</li>
+  <li><strong>Intégrité du script MQTT</strong> : la bibliothèque <code>mqtt.min.js</code> (version 5.16.1 épinglée) est chargée avec une empreinte SHA-384 ; si le fichier du CDN change, le navigateur le refuse.</li>
+  <li><strong>En-têtes HTTP</strong> (Vercel) : <code>nosniff</code>, interdiction d'intégration en iframe, pas de référent, caméra limitée à la page elle-même.</li>
+  <li><strong>Aucune injection de HTML</strong> (pas de <code>innerHTML</code> ni <code>eval</code> dans la page de jeu), données du stockage local validées champ par champ.</li>
+  <li><strong>Envoi à l'ESP32 désactivé par défaut</strong> sur la page de jeu : rien ne part vers le broker public tant que la case n'est pas cochée.</li>
+  <li>Aucun secret dans le dépôt ; identifiants du broker privé saisis hors dépôt.</li>
+</ul>
+
+<h2>10. Démarche de travail et qualité</h2>
+<p>Le travail a suivi une méthode professionnelle : <strong>planifier avant de produire</strong> (plans datés dans <code>documentation/</code>), un périmètre de fichiers par tâche, des preuves citées (noms de tests, captures, corps de réponse) et une <strong>relecture critique indépendante</strong> de l'auteur du code, avec verdict écrit PASS ou FAIL.</p>
+<h3>Exemple concret : le verdict de relecture sur la version 2</h3>
+<p>La relecture finale a rendu un verdict <strong>FAIL</strong> et a trouvé trois défauts réels, tous corrigés ensuite :</p>
+<table>
+  <tr><th>Défaut</th><th>Problème</th><th>Correctif</th></tr>
+  <tr><td>D1</td><td>En mode boutons, le robot s'engageait <em>après</em> le clic : la promesse « le robot joue avant vous » n'était pas tenue</td><td>Empreinte armée avant la manche, boutons inactifs tant qu'elle n'est pas affichée ; test dédié ; vérifié dans le navigateur</td></tr>
+  <tr><td>D2</td><td>Une manche sans main (ou onglet masqué) comptait comme perdue en mode impossible</td><td>Manche annulée, jeu automatique mis en pause quand l'onglet est masqué</td></tr>
+  <tr><td>D3</td><td>Des statistiques corrompues dans le stockage local étaient acceptées (valeurs « x1 »)</td><td>Validation champ par champ et test</td></tr>
+</table>
+<p>Cette boucle (réaliser, faire critiquer, corriger, vérifier) est documentée dans <code>documentation/verdicts/</code> et <code>VERDICT-BOSS-V2.md</code>.</p>
+<h3>Accessibilité</h3>
+<p>Thèmes clair et sombre avec contrastes d'au moins 4,5:1 vérifiés, mouvement réduit respecté, lien d'évitement, régions annoncées aux lecteurs d'écran, cibles tactiles confortables. Document : <code>ACCESSIBILITE.md</code>.</p>
+
+<h2>11. Conclusion et perspectives</h2>
+<p>Le projet atteint l'objectif du cahier des charges : un geste de la main, reconnu localement, commande à distance trois LED et un écran sur un ESP32 simulé, avec un protocole documenté, des échecs gérés (caméra refusée, broker coupé, messages invalides) et une suite de tests automatisés. Il va plus loin avec un jeu complet, une accessibilité soignée et une relecture critique documentée.</p>
+<p>Il reste honnêtement à <strong>mesurer la précision sur de vraies mains</strong> avec une caméra de téléphone, à passer sur un <strong>broker privé</strong> pour toute démonstration publique, et à essayer le montage sur un <strong>vrai ESP32</strong> (la simulation Wokwi ne garantit pas le comportement du matériel).</p>
+<h3>Perspectives</h3>
+<ul>
+  <li>Reconnaître plus de gestes (pouce levé, signe de paix) et plusieurs mains.</li>
+  <li>Authentification et chiffrement de bout en bout avec un broker privé.</li>
+  <li>Commander d'autres actionneurs (relais, servomoteur) et publier l'historique sur un tableau de bord.</li>
+</ul>
+
+<h2>12. Annexes</h2>
+<h3>Câblage de l'ESP32 simulé</h3>
+<table>
+  <tr><th>Composant</th><th>Broche ESP32</th></tr>
+  <tr><td>LED 1 verte (+ résistance 220 Ω)</td><td>GPIO 25</td></tr>
+  <tr><td>LED 2 jaune (+ 220 Ω)</td><td>GPIO 26</td></tr>
+  <tr><td>LED 3 rouge (+ 220 Ω)</td><td>GPIO 27</td></tr>
+  <tr><td>Écran OLED SSD1306 128×64 (I²C, adresse 0x3C)</td><td>SDA 21 · SCL 22 · 3V3 · GND</td></tr>
+</table>
+<h3>Structure du dépôt</h3>
+<table>
+  <tr><th>Dossier</th><th>Contenu</th></tr>
+  <tr><td><code>web-app/</code></td><td>Application web : détection, stabilisation, MQTT, interface, jeu (<code>js/rps/</code>), service worker</td></tr>
+  <tr><td><code>esp32/</code> et <code>wokwi/</code></td><td>Firmware (<code>sketch.ino</code>), schéma du circuit, bibliothèques</td></tr>
+  <tr><td><code>tests/</code></td><td>145 tests automatiques (<code>npm test</code>)</td></tr>
+  <tr><td><code>tools/</code></td><td>Serveur local, outil en ligne de commande MQTT (valide et invalide)</td></tr>
+  <tr><td><code>documentation/</code></td><td>Contrat MQTT, plans, tests, accessibilité, verdicts, captures</td></tr>
+</table>
+<h3>Lancer le projet</h3>
+<p><code>cd SMART-HAND-IOT</code> puis <code>npm start</code> et ouvrir <code>http://localhost:5173/</code> ; <code>npm test</code> pour les tests. La simulation s'ouvre depuis le lien Wokwi de la couverture (garder l'onglet visible).</p>
+
+</body>
+</html>
